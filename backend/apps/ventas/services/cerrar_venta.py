@@ -80,6 +80,8 @@ def registrar_salida_inventario(venta, user, detalles=None):
             referencia=venta.numero_comprobante or f'VENTA-{venta.id}',
             observaciones=observaciones,
         )
+        producto.stock = stock_nuevo
+        producto.save(update_fields=['stock', 'updated_at'], touch_ultima_compra=False)
         movimientos_creados += 1
 
     if movimientos_creados > 0:

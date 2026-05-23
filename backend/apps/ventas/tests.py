@@ -697,7 +697,7 @@ class VentaServicesTests(TestCase):
             ).exists()
         )
 
-    @patch('apps.ventas.views.facturar_venta')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_caja_facturar_dispara_servicio_factus(self, mocked_facturar_venta):
         mocked_factura = MagicMock()
         mocked_factura.number = 'SETP-1001'
@@ -742,7 +742,7 @@ class VentaServicesTests(TestCase):
         self.assertEqual(response.data['numero_factura'], 'SETP-1001')
         mocked_facturar_venta.assert_called_once_with(venta.id, triggered_by=self.cajero)
 
-    @patch('apps.ventas.views.facturar_venta')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_caja_facturar_error_factus_no_reporta_exito(self, mocked_facturar_venta):
         from apps.facturacion.services import FactusAPIError
 
@@ -780,7 +780,7 @@ class VentaServicesTests(TestCase):
         self.assertFalse(response.data['factus_sent'])
         self.assertEqual(response.data['estado_electronico'], 'ERROR')
 
-    @patch('apps.ventas.views.facturar_venta')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_facturar_venta_retorna_200_con_advertencia_si_falla_emision_electronica(self, mocked_facturar_venta):
         from apps.facturacion.services import FactusAPIError
 
@@ -819,7 +819,7 @@ class VentaServicesTests(TestCase):
         self.assertEqual(response.data['warning'], 'FACTURA_LOCAL_OK_EMISION_ELECTRONICA_FALLIDA')
         self.assertIn(response.data['estado_local'], {'COBRADA', 'FACTURADA'})
 
-    @patch('apps.ventas.views.emitir_factura_completa')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_facturar_venta_dataerror_retorna_respuesta_controlada(self, mocked_emitir_factura_completa):
         mocked_emitir_factura_completa.side_effect = DataError('value too long for type character varying(500)')
         venta = Venta.objects.create(
@@ -853,7 +853,7 @@ class VentaServicesTests(TestCase):
         self.assertEqual(response.data['error_code'], 'ERROR_PERSISTENCIA')
         self.assertIn('warnings', response.data)
 
-    @patch('apps.ventas.views.emitir_factura_completa')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_facturar_venta_retorna_resultado_electronico_pendiente_con_venta_local_cobrada(self, mocked_emitir_factura_completa):
         venta = Venta.objects.create(
             tipo_comprobante='FACTURA',
@@ -926,7 +926,7 @@ class VentaServicesTests(TestCase):
         self.assertEqual(factura.estado_electronico, 'RECHAZADA')
         self.assertEqual(factura.status, 'RECHAZADA')
 
-    @patch('apps.ventas.views.emitir_factura_completa')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_convertir_remision_dataerror_retorna_error_persistencia_controlado(self, mocked_emitir_factura_completa):
         mocked_emitir_factura_completa.side_effect = DataError('value too long for type character varying(2048)')
         remision = Venta.objects.create(
@@ -960,7 +960,7 @@ class VentaServicesTests(TestCase):
         self.assertEqual(response.data['error_code'], 'ERROR_PERSISTENCIA')
         self.assertEqual(response.data['estado_electronico'], 'ERROR_PERSISTENCIA')
 
-    @patch('apps.ventas.views.emitir_factura_completa')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_convertir_remision_no_contamina_consecutivo_remision(self, mocked_emitir_factura_completa):
         remision = Venta.objects.create(
             tipo_comprobante='REMISION',
@@ -1020,7 +1020,7 @@ class VentaServicesTests(TestCase):
         factura_destino = Venta.objects.get(remision_origen=remision)
         self.assertIsNone(factura_destino.numero_comprobante)
 
-    @patch('apps.ventas.views.facturar_venta')
+    @patch('apps.ventas.views.emit_invoice_use_case')
     def test_facturar_venta_retorna_advertencia_de_datos_cliente(self, mocked_facturar_venta):
         from apps.facturacion.services import FactusValidationError
 
