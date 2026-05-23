@@ -676,6 +676,9 @@ def facturar_venta(
         payload.pop('number', None)
         reference_code = resolve_reference_code(venta=venta, factura_existente=factura_existente, numero=numero)
         payload['reference_code'] = reference_code
+        for payment in payload.get('payment_details', []):
+            if isinstance(payment, dict):
+                payment['reference_code'] = reference_code
         if FacturaElectronica.objects.filter(reference_code=reference_code).exclude(venta=venta).exists():
             raise FacturaDuplicadaError(f'Ya existe una factura electrónica con reference_code={reference_code}.')
 

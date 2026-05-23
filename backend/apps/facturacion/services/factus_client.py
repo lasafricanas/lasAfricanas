@@ -51,6 +51,10 @@ class FactusPendingCreditNoteError(FactusAPIError):
     """Conflicto 409 por nota crédito pendiente de envío/validación ante DIAN."""
 
 
+class FactusApiVersionUnavailableError(FactusAPIError):
+    """La cuenta no tiene habilitada la API versionada requerida."""
+
+
 class FactusValidationError(Exception):
     """Error de validación de datos para emitir una factura."""
 
@@ -408,6 +412,14 @@ class FactusClient:
                 raise FactusPendingCreditNoteError(
                     f'Factus reportó una nota crédito pendiente en DIAN.{detail_suffix}',
                     status_code=status_code,
+                    provider_detail=provider_detail,
+                    provider_payload=provider_payload,
+                ) from exc
+            if status_code == 403 and 'version de api no disponible para esta empresa' in pending_message:
+                raise FactusApiVersionUnavailableError(
+                    'La cuenta de Factus respondió que la API V2 no está disponible para esta empresa. '
+                    'Verifique con Factus si las credenciales sandbox/producción tienen acceso a V2.',
+                    status_code=403,
                     provider_detail=provider_detail,
                     provider_payload=provider_payload,
                 ) from exc

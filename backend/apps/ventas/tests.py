@@ -34,6 +34,14 @@ class FactusErrorMappingTests(TestCase):
         self.assertEqual(http_status, 422)
         self.assertEqual(error_code, 'ERROR_RANGO_INVALIDO')
 
+    def test_api_v2_no_disponible_retorna_codigo_especifico(self):
+        from apps.facturacion.services import FactusApiVersionUnavailableError
+
+        exc = FactusApiVersionUnavailableError('v2 disabled', status_code=403, provider_payload={'message': 'Version de API no disponible para esta empresa'})
+        http_status, error_code = _factus_http_status_and_code(exc)
+        self.assertEqual(http_status, 502)
+        self.assertEqual(error_code, 'FACTUS_API_VERSION_UNAVAILABLE')
+
 
 class CajaVentaFlowTests(TestCase):
     def setUp(self):

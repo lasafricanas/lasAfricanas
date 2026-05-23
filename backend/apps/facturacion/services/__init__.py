@@ -4,6 +4,7 @@ from .facturar_venta import facturar_venta
 from .sync_invoice_status import map_factus_status, sync_invoice_status
 from .factus_client import (
     FactusAPIError,
+    FactusApiVersionUnavailableError,
     FactusAuthError,
     FactusClient,
     FactusPendingCreditNoteError,
@@ -60,6 +61,7 @@ __all__ = [
     'FactusClient',
     'FactusAuthError',
     'FactusAPIError',
+    'FactusApiVersionUnavailableError',
     'FactusValidationError',
     'FactusPendingCreditNoteError',
     'DescargaFacturaError',

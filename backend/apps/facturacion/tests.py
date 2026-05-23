@@ -4050,6 +4050,64 @@ class FactusV2PayloadShapeTests(TestCase):
         self.assertEqual(taxed, [{'code': '01', 'rate': '19.00'}])
         self.assertEqual(excluded, [{'is_excluded': True}])
 
+    @patch('apps.facturacion.services.factus_payload_builder._build_invoice_payload_legacy')
+    @patch('apps.facturacion.services.factus_payload_builder.resolve_electronic_numbering_range_id')
+    @patch('apps.facturacion.services.factus_payload_builder._normalize_document_detail')
+    @patch('apps.facturacion.services.factus_payload_builder._build_customer_payload')
+    def test_build_invoice_payload_v2_no_reutiliza_legacy_ni_campos_v1(
+        self,
+        mocked_customer,
+        mocked_normalize,
+        mocked_range,
+        mocked_legacy,
+    ):
+        from apps.facturacion.services.factus_payload_builder import build_invoice_payload_v2
+
+        mocked_legacy.side_effect = AssertionError('No debe usar legacy')
+        mocked_range.return_value = 9
+        mocked_customer.return_value = {
+            'identification': '123',
+            'names': 'Cliente',
+            'email': 'a@b.com',
+            'phone': '300',
+            'address': 'X',
+            'identification_document_id': 3,
+            'identification_document_code': '13',
+            'legal_organization_code': '2',
+            'municipality_id': 149,
+            'municipality_code': '47001',
+            'tribute_id': 21,
+            'tribute_code': 'ZZ',
+        }
+        mocked_normalize.return_value = {
+            'code_reference': 'P1',
+            'name': 'Producto',
+            'quantity': Decimal('1.00'),
+            'unit_gross_price': Decimal('119000.00'),
+            'discount_rate': Decimal('0.00'),
+            'tax_rate': Decimal('19.00'),
+            'unit_measure_code': '94',
+            'standard_code': '999',
+            'withholding_taxes': [],
+            'totals': {'total': Decimal('119000.00')},
+        }
+        venta = MagicMock()
+        venta.cliente = MagicMock()
+        venta.medio_pago = 'EFECTIVO'
+        venta.observaciones = ''
+        venta.detalles.select_related.return_value.all.return_value = [MagicMock()]
+
+        payload = build_invoice_payload_v2(venta)
+        self.assertEqual(payload['numbering_range_id'], 9)
+        self.assertIn('payment_details', payload)
+        self.assertEqual(payload['items'][0]['price'], 100000.0)
+        self.assertEqual(payload['items'][0]['taxes'], [{'code': '01', 'rate': '19.00'}])
+        self.assertNotIn('payment_form', payload)
+        self.assertNotIn('payment_method_code', payload)
+        self.assertNotIn('identification_document_id', payload['customer'])
+        self.assertNotIn('municipality_id', payload['customer'])
+        self.assertNotIn('tribute_id', payload['customer'])
+
 class FactusEndpointsV2Tests(TestCase):
     def test_resuelve_endpoint_v2_nuevo_sin_fallback(self):
         from apps.facturacion.services.factus_endpoints import get_endpoint

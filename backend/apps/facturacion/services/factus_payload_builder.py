@@ -395,27 +395,59 @@ def build_invoice_payload_v1(venta: Venta) -> dict:
 
 
 def build_invoice_payload_v2(venta: Venta) -> dict:
-    payload = _build_invoice_payload_legacy(venta)
-    total_fiscal = sum(Decimal(str((item.get('total') or 0))) for item in payload.get('items', []))
-    customer = payload.get('customer', {})
+    cliente = venta.cliente
+    numbering_range_id = resolve_electronic_numbering_range_id(document_code='FACTURA_VENTA')
+    configuracion = ConfiguracionFacturacion.objects.order_by('-id').first()
+    detalles = list(venta.detalles.select_related('producto').all())
+    items: list[dict[str, Any]] = []
+    total_fiscal = Decimal('0.00')
+    for detalle in detalles:
+        normalized_line = _normalize_document_detail(detalle)
+        gross = normalized_line['unit_gross_price']
+        rate = normalized_line['tax_rate']
+        line_total = q_money(normalized_line['totals']['total'])
+        total_fiscal += line_total
+        items.append(
+            {
+                'code_reference': normalized_line['code_reference'],
+                'name': normalized_line['name'],
+                'quantity': _to_float(normalized_line['quantity']),
+                'price': _to_float(gross_to_net_price(gross, rate)),
+                'discount_rate': _to_float(normalized_line['discount_rate']),
+                'unit_measure_code': normalized_line['unit_measure_code'],
+                'standard_code': normalized_line['standard_code'],
+                'taxes': build_v2_item_taxes(rate),
+                'withholding_taxes': normalized_line.get('withholding_taxes', []),
+            }
+        )
+    total_fiscal = q_money(total_fiscal)
+    customer = _build_customer_payload(cliente)
+    customer.pop('identification_document_id', None)
+    customer.pop('municipality_id', None)
+    customer.pop('tribute_id', None)
     if customer.get('identification_document_code') == '31':
         customer['identification'] = ''.join(ch for ch in str(customer.get('identification') or '') if ch.isdigit())
-    payload['customer'] = customer
     payment_form = '2' if str(venta.medio_pago or '').strip().upper() == 'CREDITO' else '1'
     due_date = str(getattr(venta, 'fecha_vencimiento', '') or '')[:10] if payment_form == '2' else None
-    payload['payment_details'] = build_v2_payment_details(payment_form=payment_form, payment_method_code=payload.get('payment_method_code') or '10', amount=total_fiscal, reference_code=payload.get('reference_code',''), due_date=due_date)
-    payload.pop('payment_form', None)
-    payload.pop('payment_method_code', None)
-    for item in payload.get('items', []):
-        gross = Decimal(str(item.get('price') or '0'))
-        rate = Decimal(str(item.get('tax_rate') or '0'))
-        item['price'] = float(gross_to_net_price(gross, rate))
-        item['taxes'] = build_v2_item_taxes(rate)
-        item.pop('tax_rate', None)
-        item.pop('tribute_id', None)
-        item.pop('unit_measure_id', None)
-        item.pop('standard_code_id', None)
-        item.pop('is_excluded', None)
+    payload = {
+        'document': '01',
+        'numbering_range_id': numbering_range_id,
+        'reference_code': '',
+        'operation_type': settings.FACTUS_OPERATION_TYPE,
+        'send_email': settings.FACTUS_SEND_EMAIL_DEFAULT,
+        'observation': venta.observaciones or '',
+        'payment_details': build_v2_payment_details(
+            payment_form=payment_form,
+            payment_method_code=get_payment_method_code(venta.medio_pago),
+            amount=total_fiscal,
+            reference_code='',
+            due_date=due_date,
+        ),
+        'customer': customer,
+        'items': items,
+    }
+    if configuracion and configuracion.prefijo_factura_electronica:
+        payload['prefix'] = str(configuracion.prefijo_factura_electronica).strip()
     return payload
 
 
