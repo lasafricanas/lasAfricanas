@@ -9,7 +9,7 @@ export type DocumentTypeKey =
   | 'FACTURA_TALONARIO_O_PAPEL';
 
 export const DOCUMENT_TYPES: Array<{ key: DocumentTypeKey; label: string; factusCode: string }> = [
-  { key: 'FACTURA_VENTA', label: 'Factura de Venta', factusCode: '21' },
+  { key: 'FACTURA_VENTA', label: 'Factura electrónica de venta', factusCode: '21' },
   { key: 'NOTA_CREDITO', label: 'Nota Crédito', factusCode: '22' },
   { key: 'NOTA_DEBITO', label: 'Nota Débito', factusCode: '23' },
   { key: 'DOCUMENTO_SOPORTE', label: 'Documento Soporte', factusCode: '24' },

@@ -754,7 +754,7 @@ export default function Facturas() {
               <div className="text-center">
                 <p className="text-xs uppercase text-slate-500">Documento</p>
                 <h3 className="text-lg font-semibold text-slate-800">
-                  Factura de venta ({documento.tipo})
+                  Factura electrónica de venta ({documento.tipo})
                 </h3>
               </div>
               <div className="max-h-[70vh] overflow-auto rounded border border-slate-200 bg-slate-50 p-4">

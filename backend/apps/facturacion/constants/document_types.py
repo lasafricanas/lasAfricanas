@@ -15,7 +15,7 @@ class DocumentType:
 
 
 DOCUMENT_TYPES: tuple[DocumentType, ...] = (
-    DocumentType('FACTURA_VENTA', 'Factura de venta', '21'),
+    DocumentType('FACTURA_VENTA', 'Factura electrónica de venta', '21'),
     DocumentType('NOTA_CREDITO', 'Nota crédito', '22'),
     DocumentType('NOTA_DEBITO', 'Nota débito', '23'),
     DocumentType('DOCUMENTO_SOPORTE', 'Documento soporte', '24'),
@@ -32,6 +32,7 @@ LOCAL_LABELS: dict[str, str] = {item.key: item.label for item in DOCUMENT_TYPES}
 DOCUMENT_TYPE_ALIASES: dict[str, set[str]] = {
     'FACTURA_VENTA': {
         'FACTURA_VENTA',
+        'FACTURA ELECTRÓNICA DE VENTA',
         'FACTURA DE VENTA',
         'FACTURA',
         'INVOICE',

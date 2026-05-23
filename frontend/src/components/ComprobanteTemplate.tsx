@@ -87,7 +87,7 @@ const getEmpresaInfo = (empresa?: ConfiguracionEmpresa | null) => ({
 });
 
 const getTituloDocumento = (tipo: DocumentoTipo) =>
-  tipo === 'COTIZACION' ? 'Cotización' : tipo === 'REMISION' ? 'Remisión' : 'Factura Electrónica de Venta ';
+  tipo === 'COTIZACION' ? 'Cotización' : tipo === 'REMISION' ? 'Remisión' : 'Factura electrónica de venta';
 
 const getLogoEmpresa = (empresa?: ConfiguracionEmpresa | null) =>
   empresa?.logo || '/logo-default-pos.svg';
@@ -102,7 +102,7 @@ const getEstadoVisual = (estado?: string) => {
 };
 
 const POLITICAS_CAMBIOS_GARANTIAS =
-  'Para trámites de cambios y garantías, indispensable presentar la factura de venta. Tiene hasta 5 días para realizar el trámite. Las partes eléctricas NO tienen devolución. Los productos deben estar en perfecto estado y empaque original.';
+  'Para trámites de cambios y garantías, indispensable presentar la factura electrónica de venta. Tiene hasta 5 días para realizar el trámite. Las partes eléctricas NO tienen devolución. Los productos deben estar en perfecto estado y empaque original.';
 
 export default function ComprobanteTemplate({
   formato = 'POS',

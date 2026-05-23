@@ -92,7 +92,7 @@ from apps.facturacion.services.public_invoice_url import has_documental_inconsis
 logger = logging.getLogger(__name__)
 
 DOCUMENT_CODE_LABELS = {
-    'FACTURA_VENTA': 'Factura de venta',
+    'FACTURA_VENTA': 'Factura electrónica de venta',
     'NOTA_CREDITO': 'Nota crédito',
     'DOCUMENTO_SOPORTE': 'Documento soporte',
     'NOTA_AJUSTE_DOCUMENTO_SOPORTE': 'Nota de ajuste documento soporte',

@@ -369,7 +369,7 @@ class RangoNumeracionDIAN(models.Model):
         ('PRODUCTION', 'Producción'),
     ]
     DOCUMENT_CODE_CHOICES = [
-        ('FACTURA_VENTA', 'Factura de venta'),
+        ('FACTURA_VENTA', 'Factura electrónica de venta'),
         ('NOTA_CREDITO', 'Nota crédito'),
         ('DOCUMENTO_SOPORTE', 'Documento soporte'),
         ('NOTA_AJUSTE_DOCUMENTO_SOPORTE', 'Nota de ajuste documento soporte'),
