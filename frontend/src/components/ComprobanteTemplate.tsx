@@ -87,7 +87,7 @@ const getEmpresaInfo = (empresa?: ConfiguracionEmpresa | null) => ({
 });
 
 const getTituloDocumento = (tipo: DocumentoTipo) =>
-  tipo === 'COTIZACION' ? 'Cotización' : tipo === 'REMISION' ? 'Remisión' : 'Factura de venta';
+  tipo === 'COTIZACION' ? 'Cotización' : tipo === 'REMISION' ? 'Remisión' : 'Factura Electrónica de Venta ';
 
 const getLogoEmpresa = (empresa?: ConfiguracionEmpresa | null) =>
   empresa?.logo || '/logo-default-pos.svg';

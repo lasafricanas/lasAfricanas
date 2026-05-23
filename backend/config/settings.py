@@ -46,58 +46,58 @@ CSRF_TRUSTED_ORIGINS = get_list_env('CSRF_TRUSTED_ORIGINS', default='')
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+'django.contrib.admin',
+'django.contrib.auth',
+'django.contrib.contenttypes',
+'django.contrib.sessions',
+'django.contrib.messages',
+'django.contrib.staticfiles',
 
-    # Third party
-    'rest_framework',
-    'corsheaders',
-    'django_extensions',
-    'django_filters',
+# Third party
+'rest_framework',
+'corsheaders',
+'django_extensions',
+'django_filters',
 
-    # Local apps
-    'apps.core',
-    'apps.usuarios',
-    'apps.inventario',
-    'apps.ventas',
-    'apps.taller',
-    'apps.facturacion_electronica',
-    'apps.facturacion',
+# Local apps
+'apps.core',
+'apps.usuarios',
+'apps.inventario',
+'apps.ventas',
+'apps.taller',
+'apps.facturacion_electronica',
+'apps.facturacion',
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
-    'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'apps.core.middleware.AuditoriaMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+'corsheaders.middleware.CorsMiddleware',
+'django.middleware.security.SecurityMiddleware',
+'whitenoise.middleware.WhiteNoiseMiddleware',
+'django.contrib.sessions.middleware.SessionMiddleware',
+'django.middleware.common.CommonMiddleware',
+'django.middleware.csrf.CsrfViewMiddleware',
+'django.contrib.auth.middleware.AuthenticationMiddleware',
+'apps.core.middleware.AuditoriaMiddleware',
+'django.contrib.messages.middleware.MessageMiddleware',
+'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
-    {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-            ],
-        },
-    },
+{
+'BACKEND': 'django.template.backends.django.DjangoTemplates',
+'DIRS': [],
+'APP_DIRS': True,
+'OPTIONS': {
+'context_processors': [
+'django.template.context_processors.debug',
+'django.template.context_processors.request',
+'django.contrib.auth.context_processors.auth',
+'django.contrib.messages.context_processors.messages',
+],
+},
+},
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
@@ -107,14 +107,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': config('DATABASE_NAME', default='lasAfricanas_db'),
-        'USER': config('DATABASE_USER', default='postgres'),
-        'PASSWORD': config('DATABASE_PASSWORD', default='postgres'),
-        'HOST': config('DATABASE_HOST', default='localhost'),
-        'PORT': config('DATABASE_PORT', default='5432'),
-    }
+'default': {
+'ENGINE': 'django.db.backends.postgresql',
+'NAME': config('DATABASE_NAME', default='lasAfricanas_db'),
+'USER': config('DATABASE_USER', default='postgres'),
+'PASSWORD': config('DATABASE_PASSWORD', default='postgres'),
+'HOST': config('DATABASE_HOST', default='localhost'),
+'PORT': config('DATABASE_PORT', default='5432'),
+}
 }
 
 DATABASE_URL = config('DATABASE_URL', default='')
@@ -126,18 +126,18 @@ if DATABASE_URL:
 # https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+{
+'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+},
+{
+'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+},
+{
+'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+},
+{
+'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+},
 ]
 
 
@@ -180,24 +180,24 @@ CORS_ALLOW_ALL_ORIGINS = config('CORS_ALLOW_ALL_ORIGINS', default=DEBUG, cast=bo
 
 # Django REST Framework
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
-    ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
-    ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 50,
-    'DEFAULT_FILTER_BACKENDS': [
-        'django_filters.rest_framework.DjangoFilterBackend',
-        'rest_framework.filters.SearchFilter',
-        'rest_framework.filters.OrderingFilter',
-    ],
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',
-    ],
+'DEFAULT_AUTHENTICATION_CLASSES': [
+'rest_framework.authentication.SessionAuthentication',
+'rest_framework_simplejwt.authentication.JWTAuthentication',
+],
+'DEFAULT_PERMISSION_CLASSES': [
+'rest_framework.permissions.IsAuthenticated',
+],
+'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+'PAGE_SIZE': 50,
+'DEFAULT_FILTER_BACKENDS': [
+'django_filters.rest_framework.DjangoFilterBackend',
+'rest_framework.filters.SearchFilter',
+'rest_framework.filters.OrderingFilter',
+],
+'DEFAULT_RENDERER_CLASSES': [
+'rest_framework.renderers.JSONRenderer',
+'rest_framework.renderers.BrowsableAPIRenderer',
+],
 }
 
 # Auditoría
@@ -206,10 +206,10 @@ AUDITORIA_ARCHIVE_RETENTION_DAYS = 3650  # Días a conservar en el archivo hist�
 
 # JWT Settings
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),  # Token dura 8 horas
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),   # Refresh dura 7 días
-    'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True,
+'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),  # Token dura 8 horas
+'REFRESH_TOKEN_LIFETIME': timedelta(days=7),   # Refresh dura 7 días
+'ROTATE_REFRESH_TOKENS': True,
+'BLACKLIST_AFTER_ROTATION': True,
 }
 
 # Custom User Model
@@ -222,9 +222,9 @@ FACTUS_SUPPORT_DOCUMENT_API_VERSION = config('FACTUS_SUPPORT_DOCUMENT_API_VERSIO
 FACTUS_SUPPORT_ADJUSTMENT_API_VERSION = config('FACTUS_SUPPORT_ADJUSTMENT_API_VERSION', default='v1')
 FACTUS_NUMBERING_RANGE_FACTURA = config('FACTUS_NUMBERING_RANGE_FACTURA', default=1, cast=int)
 FACTUS_NUMBERING_RANGE_DOCUMENTO_SOPORTE = config(
-    'FACTUS_NUMBERING_RANGE_DOCUMENTO_SOPORTE',
-    default=FACTUS_NUMBERING_RANGE_FACTURA,
-    cast=int,
+'FACTUS_NUMBERING_RANGE_DOCUMENTO_SOPORTE',
+default=FACTUS_NUMBERING_RANGE_FACTURA,
+cast=int,
 )
 FACTUS_SEND_EMAIL_DEFAULT = config('FACTUS_SEND_EMAIL_DEFAULT', default=False, cast=bool)
 FACTUS_OPERATION_TYPE = config('FACTUS_OPERATION_TYPE', default=10, cast=int)
