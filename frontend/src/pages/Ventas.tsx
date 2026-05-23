@@ -2184,9 +2184,9 @@ export default function Ventas() {
       )}
 
       {mostrarBusquedaClientes && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-4xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-2 sm:p-4">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
               <div>
                 <p className="text-xs font-semibold uppercase text-slate-500">
                   Búsqueda de clientes
@@ -2203,9 +2203,9 @@ export default function Ventas() {
                 <X size={18} />
               </button>
             </div>
-            <div className="px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex min-w-[260px] flex-1 items-center gap-2">
+            <div className="shrink-0 px-4 py-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Search size={18} className="text-slate-400" />
                   <input
                     type="text"
@@ -2223,25 +2223,29 @@ export default function Ventas() {
                   type="button"
                   onClick={abrirCrearClienteRapido}
                   disabled={ventaBloqueada}
-                  className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="w-full rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
                   + Crear cliente
                 </button>
               </div>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {mostrarCrearClienteRapido && (
-              <div className="mx-4 mb-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                 <p className="text-xs font-semibold uppercase text-slate-500">Crear cliente rápido</p>
                 <h4 className="text-sm font-semibold text-slate-900">
                   Registra los datos mínimos para continuar la venta
                 </h4>
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold uppercase text-slate-500">
                     Tipo documento
                     <select
                       value={clienteRapidoForm.tipo_documento}
                       onChange={(event) =>
-                        setClienteRapidoForm((prev) => ({ ...prev, tipo_documento: event.target.value }))
+                        setClienteRapidoForm((prev) => ({
+                          ...prev,
+                          tipo_documento: event.target.value as 'CC' | 'NIT' | 'CE' | 'PASAPORTE',
+                        }))
                       }
                       className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                     >
@@ -2263,7 +2267,7 @@ export default function Ventas() {
                       className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                     />
                   </label>
-                  <label className="text-xs font-semibold uppercase text-slate-500 md:col-span-2">
+                  <label className="text-xs font-semibold uppercase text-slate-500 sm:col-span-2">
                     Nombre / Razón social *
                     <input
                       type="text"
@@ -2293,11 +2297,11 @@ export default function Ventas() {
                     {errorCrearClienteRapido}
                   </p>
                 )}
-                <div className="mt-4 flex items-center justify-end gap-2">
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
                   <button
                     type="button"
                     onClick={cerrarCrearClienteRapido}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white sm:w-auto"
                   >
                     Cancelar
                   </button>
@@ -2305,15 +2309,20 @@ export default function Ventas() {
                     type="button"
                     onClick={handleGuardarClienteRapido}
                     disabled={creandoClienteRapido || ventaBloqueada}
-                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                   >
                     {creandoClienteRapido ? 'Guardando...' : 'Guardar cliente'}
                   </button>
                 </div>
               </div>
             )}
-            <div className="px-4 pb-4">
-              <div className="max-h-[380px] overflow-auto rounded-xl border border-slate-100">
+              <div
+                className={`overflow-x-auto overflow-y-auto rounded-xl border border-slate-100 ${
+                  mostrarCrearClienteRapido
+                    ? 'max-h-[30dvh] sm:max-h-[35dvh]'
+                    : 'max-h-[38dvh] sm:max-h-[45dvh]'
+                }`}
+              >
                 <table className="min-w-full text-left text-sm">
                   <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-500">
                     <tr>
