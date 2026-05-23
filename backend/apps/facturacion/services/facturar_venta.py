@@ -229,10 +229,17 @@ def _persist_remote_error(
 ) -> None:
     status_code = getattr(error, 'status_code', None)
     provider_detail = getattr(error, 'provider_detail', '')
-    is_validation_error = isinstance(error, FactusAPIError) and getattr(error, 'status_code', 0) in {400, 401, 403, 404, 409, 422}
-    factura.estado_electronico = 'RECHAZADA' if is_validation_error else 'ERROR_INTEGRACION'
-    safe_assign_charfield(factura, 'codigo_error', str(status_code or error.__class__.__name__))
-    factura.mensaje_error = provider_detail or str(error)
+    provider_payload = getattr(error, 'provider_payload', {}) if isinstance(error, FactusAPIError) else {}
+    provider_message = str((provider_payload or {}).get('message') or '').strip().lower()
+    is_v2_unavailable = status_code == 403 and 'version de api no disponible para esta empresa' in provider_message
+    is_validation_error = isinstance(error, FactusAPIError) and getattr(error, 'status_code', 0) in {400, 401, 404, 409, 422}
+    factura.estado_electronico = 'ERROR_INTEGRACION' if is_v2_unavailable else ('RECHAZADA' if is_validation_error else 'ERROR_INTEGRACION')
+    safe_assign_charfield(factura, 'codigo_error', 'FACTUS_API_VERSION_UNAVAILABLE' if is_v2_unavailable else str(status_code or error.__class__.__name__))
+    factura.mensaje_error = (
+        'La cuenta de Factus respondió que la API V2 no está disponible para esta empresa. Verifique con Factus si las credenciales sandbox/producción tienen acceso a V2.'
+        if is_v2_unavailable
+        else (provider_detail or str(error))
+    )
     safe_assign_json(
         factura,
         'response_json',

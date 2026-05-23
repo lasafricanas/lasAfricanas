@@ -84,8 +84,10 @@ def validate_payload_tax_consistency(payload: dict[str, Any], venta: Venta) -> N
         raise FactusValidationError('La factura no tiene ítems para emitir en Factus.')
     if not payload.get('operation_type'):
         raise FactusValidationError('Falta operation_type en el payload Factus.')
-    if not payload.get('payment_form') or not payload.get('payment_method_code'):
-        raise FactusValidationError('Falta payment_form/payment_method_code en el payload Factus.')
+    has_v2 = isinstance(payload.get('payment_details'), list) and bool(payload.get('payment_details'))
+    has_v1 = bool(payload.get('payment_form')) and bool(payload.get('payment_method_code'))
+    if not has_v2 and not has_v1:
+        raise FactusValidationError('Falta payment_details (v2) o payment_form/payment_method_code (v1) en el payload Factus.')
 
     taxable_count = 0
     excluded_tribute_id = int(get_tribute_id('NO_CAUSA', default=1))

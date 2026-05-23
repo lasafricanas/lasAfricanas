@@ -14,13 +14,20 @@ from apps.facturacion.services.consecutivo_service import resolve_electronic_num
 from apps.facturacion.services.factus_catalog_lookup import (
     get_first_active_tribute_id,
     get_document_type_id,
+    get_document_type_code,
     get_municipality_id,
+    get_municipality_code,
     get_payment_method_code,
     get_tribute_id,
+    get_tribute_code,
     get_unit_measure_id,
+    get_unit_measure_code,
+    get_standard_code,
     normalize_document_type_code,
 )
 from apps.facturacion.services.factus_client import FactusValidationError
+from apps.facturacion.services.factus_endpoints import resolve_api_version
+from apps.facturacion.services.factus_payload_builder_v2 import build_v2_item_taxes, build_v2_payment_details, gross_to_net_price
 from apps.facturacion.services.document_totals import (
     calculate_document_detail_totals,
     q_money,
@@ -157,7 +164,9 @@ def _normalize_document_detail(detalle) -> dict[str, Any]:
         'is_excluded': is_excluded,
         'tribute_id': int(tribute_id),
         'unit_measure_id': int(get_unit_measure_id(producto.unidad_medida)),
+        'unit_measure_code': get_unit_measure_code(str(producto.unidad_medida or '94'), default='94'),
         'standard_code_id': 1,
+        'standard_code': get_standard_code(),
         'withholding_taxes': [],
         'totals': totals,
     }
@@ -221,7 +230,9 @@ def build_factus_item(document_detail: dict[str, Any]) -> dict[str, Any]:
         'is_excluded': int(1 if is_excluded else 0),
         'tribute_id': tribute_id,
         'unit_measure_id': int(document_detail['unit_measure_id']),
+        'unit_measure_code': get_unit_measure_code(str(document_detail.get('unit_measure_code') or ''), default='94'),
         'standard_code_id': int(document_detail['standard_code_id']),
+        'standard_code': str(document_detail.get('standard_code') or get_standard_code()),
         'withholding_taxes': document_detail.get('withholding_taxes', []),
     }
     logger.info(
@@ -314,12 +325,16 @@ def _build_customer_payload(cliente) -> dict:
         'phone': cliente.telefono or '0000000000',
         'address': cliente.direccion or 'NO REGISTRADA',
         'municipality_id': get_municipality_id(cliente.ciudad or 'SIN_CIUDAD', default=149),
+        'municipality_code': get_municipality_code(cliente.ciudad or '47001', default='47001'),
         'identification_document_id': identification_document_id,
+        'identification_document_code': get_document_type_code(tipo_documento, default='13'),
+        'legal_organization_code': '1' if tipo_documento == 'NIT' else '2',
         'tribute_id': _resolve_customer_tribute_id(tipo_documento),
+        'tribute_code': '01' if tipo_documento == 'NIT' else get_tribute_code('ZZ', default='ZZ'),
     }
 
 
-def build_invoice_payload(venta: Venta) -> dict:
+def _build_invoice_payload_impl(venta: Venta) -> dict:
     cliente = venta.cliente
     numbering_range_id = resolve_electronic_numbering_range_id(document_code='FACTURA_VENTA')
     logger.info(
@@ -373,3 +388,45 @@ def build_invoice_payload(venta: Venta) -> dict:
     )
     logger.info('factus_payload.final payload=%s', payload)
     return payload
+
+
+def build_invoice_payload_v1(venta: Venta) -> dict:
+    return _build_invoice_payload_legacy(venta)
+
+
+def build_invoice_payload_v2(venta: Venta) -> dict:
+    payload = _build_invoice_payload_legacy(venta)
+    total_fiscal = sum(Decimal(str((item.get('total') or 0))) for item in payload.get('items', []))
+    customer = payload.get('customer', {})
+    if customer.get('identification_document_code') == '31':
+        customer['identification'] = ''.join(ch for ch in str(customer.get('identification') or '') if ch.isdigit())
+    payload['customer'] = customer
+    payment_form = '2' if str(venta.medio_pago or '').strip().upper() == 'CREDITO' else '1'
+    due_date = str(getattr(venta, 'fecha_vencimiento', '') or '')[:10] if payment_form == '2' else None
+    payload['payment_details'] = build_v2_payment_details(payment_form=payment_form, payment_method_code=payload.get('payment_method_code') or '10', amount=total_fiscal, reference_code=payload.get('reference_code',''), due_date=due_date)
+    payload.pop('payment_form', None)
+    payload.pop('payment_method_code', None)
+    for item in payload.get('items', []):
+        gross = Decimal(str(item.get('price') or '0'))
+        rate = Decimal(str(item.get('tax_rate') or '0'))
+        item['price'] = float(gross_to_net_price(gross, rate))
+        item['taxes'] = build_v2_item_taxes(rate)
+        item.pop('tax_rate', None)
+        item.pop('tribute_id', None)
+        item.pop('unit_measure_id', None)
+        item.pop('standard_code_id', None)
+        item.pop('is_excluded', None)
+    return payload
+
+
+def _build_invoice_payload_legacy(venta: Venta) -> dict:
+    return build_invoice_payload.__wrapped_legacy__(venta) if hasattr(build_invoice_payload, '__wrapped_legacy__') else {}
+
+
+def build_invoice_payload(venta: Venta) -> dict:
+    version = resolve_api_version()
+    if version == "v2":
+        return build_invoice_payload_v2(venta)
+    return _build_invoice_payload_impl(venta)
+
+build_invoice_payload.__wrapped_legacy__ = _build_invoice_payload_impl

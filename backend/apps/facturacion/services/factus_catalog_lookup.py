@@ -189,3 +189,44 @@ def get_document_type_id(codigo: str, default: int = 3, seed_if_missing: bool = 
         if result:
             return result
     return default
+
+
+def get_document_type_code(codigo: str, default: str = '13') -> str:
+    normalized = normalize_document_type_code(codigo)
+    mapping = {'CC': '13', 'NIT': '31', 'CE': '22', 'TI': '12', 'PASAPORTE': '41'}
+    return mapping.get(normalized, default)
+
+
+def get_municipality_code(codigo: str, default: str = '47001') -> str:
+    by_homologacion = _homologacion_lookup(HomologacionMunicipio, 'municipality_id', codigo)
+    if by_homologacion:
+        value = MunicipioFactus.objects.filter(factus_id=int(by_homologacion), is_active=True).values_list('codigo', flat=True).first()
+        if value:
+            return str(value)
+    value = MunicipioFactus.objects.filter(codigo=str(codigo), is_active=True).values_list('codigo', flat=True).first()
+    return str(value or default)
+
+
+def get_tribute_code(codigo: str, default: str = '01') -> str:
+    by_homologacion = _homologacion_lookup(HomologacionTributo, 'tribute_id', codigo)
+    if by_homologacion:
+        value = TributoFactus.objects.filter(factus_id=int(by_homologacion), is_active=True).values_list('codigo', flat=True).first()
+        if value:
+            return str(value)
+    value = TributoFactus.objects.filter(codigo__iexact=str(codigo), is_active=True).values_list('codigo', flat=True).first()
+    return str(value or default)
+
+
+def get_unit_measure_code(codigo: str, default: str = '94') -> str:
+    by_homologacion = _homologacion_lookup(HomologacionUnidadMedida, 'unit_measure_id', codigo)
+    if by_homologacion:
+        value = UnidadMedidaFactus.objects.filter(factus_id=int(by_homologacion), is_active=True).values_list('codigo', flat=True).first()
+        if value:
+            return str(value)
+    value = UnidadMedidaFactus.objects.filter(codigo=str(codigo), is_active=True).values_list('codigo', flat=True).first()
+    return str(value or default)
+
+
+def get_standard_code(codigo: str | None = None, default: str = '999') -> str:
+    normalized = _normalize_text(str(codigo or ''))
+    return normalized or default
