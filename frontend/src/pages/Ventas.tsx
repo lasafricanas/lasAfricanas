@@ -358,6 +358,26 @@ export default function Ventas() {
   const [busquedaClienteModal, setBusquedaClienteModal] = useState('');
   const [clientesBusqueda, setClientesBusqueda] = useState<Cliente[]>([]);
   const [cargandoClientesBusqueda, setCargandoClientesBusqueda] = useState(false);
+  const [mostrarCrearClienteRapido, setMostrarCrearClienteRapido] = useState(false);
+  const [creandoClienteRapido, setCreandoClienteRapido] = useState(false);
+  const [errorCrearClienteRapido, setErrorCrearClienteRapido] = useState<string | null>(null);
+  const [clienteRapidoForm, setClienteRapidoForm] = useState<{
+    tipo_documento: 'CC' | 'NIT' | 'CE' | 'PASAPORTE';
+    numero_documento: string;
+    nombre: string;
+    telefono: string;
+    email: string;
+    direccion: string;
+    ciudad: string;
+  }>({
+    tipo_documento: 'CC',
+    numero_documento: '',
+    nombre: '',
+    telefono: '',
+    email: '',
+    direccion: '',
+    ciudad: '',
+  });
   const [guardandoBorrador, setGuardandoBorrador] = useState(false);
   const [enviandoCaja, setEnviandoCaja] = useState(false);
   const [ventaBorrador, setVentaBorrador] = useState<Venta | null>(null);
@@ -797,6 +817,23 @@ export default function Ventas() {
     setBusquedaClienteModal(textoInicial);
   };
 
+  const abrirCrearClienteRapido = () => {
+    if (ventaBloqueada) return;
+    const documentoInicial = busquedaClienteModal.trim() || clienteDocumento.trim();
+    setClienteRapidoForm((prev) => ({
+      ...prev,
+      numero_documento: prev.numero_documento.trim() ? prev.numero_documento : documentoInicial,
+    }));
+    setErrorCrearClienteRapido(null);
+    setMostrarCrearClienteRapido(true);
+  };
+
+  const cerrarCrearClienteRapido = () => {
+    if (creandoClienteRapido) return;
+    setMostrarCrearClienteRapido(false);
+    setErrorCrearClienteRapido(null);
+  };
+
   const handleDocumentoClienteChange = (value: string) => {
     setClienteDocumento(value);
     if (!mostrarBusquedaClientes) {
@@ -811,7 +848,47 @@ export default function Ventas() {
     setClienteDocumento(cliente.numero_documento ?? '');
     setClienteNombre(cliente.nombre ?? 'Cliente general');
     setMensaje(null);
+    setMostrarCrearClienteRapido(false);
+    setErrorCrearClienteRapido(null);
     setMostrarBusquedaClientes(false);
+  };
+
+  const handleGuardarClienteRapido = async () => {
+    if (ventaBloqueada) return;
+    const numeroDocumento = clienteRapidoForm.numero_documento.trim();
+    const nombre = clienteRapidoForm.nombre.trim();
+    const email = clienteRapidoForm.email.trim();
+    if (!numeroDocumento || !nombre) {
+      setErrorCrearClienteRapido('NIT/CC y nombre son obligatorios.');
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setErrorCrearClienteRapido('El email no tiene un formato válido.');
+      return;
+    }
+    setCreandoClienteRapido(true);
+    setErrorCrearClienteRapido(null);
+    try {
+      const clienteCreado = await ventasApi.crearCliente({
+        ...clienteRapidoForm,
+        numero_documento: numeroDocumento,
+        nombre,
+        telefono: clienteRapidoForm.telefono.trim(),
+        email,
+        direccion: clienteRapidoForm.direccion.trim(),
+        ciudad: clienteRapidoForm.ciudad.trim(),
+      });
+      handleSeleccionarCliente(clienteCreado);
+      setMensaje('Cliente creado y seleccionado.');
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'No fue posible crear el cliente. Intenta nuevamente.';
+      setErrorCrearClienteRapido(message);
+    } finally {
+      setCreandoClienteRapido(false);
+    }
   };
 
   const agregarProducto = (producto: Producto) => {
@@ -2127,21 +2204,114 @@ export default function Ventas() {
               </button>
             </div>
             <div className="px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Search size={18} className="text-slate-400" />
-                <input
-                  type="text"
-                  value={busquedaClienteModal}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setBusquedaClienteModal(value);
-                    setClienteDocumento(value);
-                  }}
-                  placeholder="Buscar cliente por NIT/CC o nombre..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-[260px] flex-1 items-center gap-2">
+                  <Search size={18} className="text-slate-400" />
+                  <input
+                    type="text"
+                    value={busquedaClienteModal}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setBusquedaClienteModal(value);
+                      setClienteDocumento(value);
+                    }}
+                    placeholder="Buscar cliente por NIT/CC o nombre..."
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={abrirCrearClienteRapido}
+                  disabled={ventaBloqueada}
+                  className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  + Crear cliente
+                </button>
               </div>
             </div>
+            {mostrarCrearClienteRapido && (
+              <div className="mx-4 mb-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase text-slate-500">Crear cliente rápido</p>
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Registra los datos mínimos para continuar la venta
+                </h4>
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <label className="text-xs font-semibold uppercase text-slate-500">
+                    Tipo documento
+                    <select
+                      value={clienteRapidoForm.tipo_documento}
+                      onChange={(event) =>
+                        setClienteRapidoForm((prev) => ({ ...prev, tipo_documento: event.target.value }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      {['CC', 'NIT', 'CE', 'PASAPORTE'].map((tipo) => (
+                        <option key={tipo} value={tipo}>
+                          {tipo}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold uppercase text-slate-500">
+                    NIT/CC *
+                    <input
+                      type="text"
+                      value={clienteRapidoForm.numero_documento}
+                      onChange={(event) =>
+                        setClienteRapidoForm((prev) => ({ ...prev, numero_documento: event.target.value }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold uppercase text-slate-500 md:col-span-2">
+                    Nombre / Razón social *
+                    <input
+                      type="text"
+                      value={clienteRapidoForm.nombre}
+                      onChange={(event) =>
+                        setClienteRapidoForm((prev) => ({ ...prev, nombre: event.target.value }))
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  {(['telefono', 'email', 'direccion', 'ciudad'] as const).map((field) => (
+                    <label key={field} className="text-xs font-semibold uppercase text-slate-500">
+                      {field}
+                      <input
+                        type={field === 'email' ? 'email' : 'text'}
+                        value={clienteRapidoForm[field]}
+                        onChange={(event) =>
+                          setClienteRapidoForm((prev) => ({ ...prev, [field]: event.target.value }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
+                {errorCrearClienteRapido && (
+                  <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {errorCrearClienteRapido}
+                  </p>
+                )}
+                <div className="mt-4 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={cerrarCrearClienteRapido}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGuardarClienteRapido}
+                    disabled={creandoClienteRapido || ventaBloqueada}
+                    className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {creandoClienteRapido ? 'Guardando...' : 'Guardar cliente'}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="px-4 pb-4">
               <div className="max-h-[380px] overflow-auto rounded-xl border border-slate-100">
                 <table className="min-w-full text-left text-sm">
