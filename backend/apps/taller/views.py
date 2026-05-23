@@ -202,6 +202,8 @@ class OrdenTallerViewSet(viewsets.ModelViewSet):
                     referencia=f"Orden taller #{orden.id}",
                     observaciones="Salida por orden de taller"
                 )
+                producto.stock = stock_nuevo
+                producto.save(update_fields=['stock', 'updated_at'], touch_ultima_compra=False)
 
         serializer = OrdenTallerSerializer(orden)
         response_data = {
@@ -253,6 +255,8 @@ class OrdenTallerViewSet(viewsets.ModelViewSet):
                     referencia=f"Orden taller #{orden.id}",
                     observaciones="Devolución por retiro de repuesto"
                 )
+                producto.stock = stock_nuevo
+                producto.save(update_fields=['stock', 'updated_at'], touch_ultima_compra=False)
             repuestos.delete()
 
         serializer = OrdenTallerSerializer(orden)
