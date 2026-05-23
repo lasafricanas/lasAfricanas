@@ -10,7 +10,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.facturacion.models import FacturaElectronica
-from apps.facturacion.services.factus_client import FactusAPIError, FactusPendingDianError
+from apps.facturacion.services.factus_client import (
+    FactusAPIError,
+    FactusApiVersionUnavailableError,
+    FactusPendingDianError,
+)
 from apps.facturacion.services.persistence_safety import (
     log_model_string_overflow_diagnostics,
     normalize_qr_image_value,
@@ -182,10 +186,19 @@ def persist_remote_error(
     status_code = getattr(error, 'status_code', None)
     provider_detail = getattr(error, 'provider_detail', '')
     is_validation_error = isinstance(error, FactusAPIError) and getattr(error, 'status_code', 0) in {400, 401, 403, 404, 409, 422}
-    factura.status = 'RECHAZADA' if is_validation_error else 'ERROR_INTEGRACION'
-    factura.estado_electronico = factura.status
-    safe_assign_charfield(factura, 'codigo_error', str(status_code or error.__class__.__name__))
-    factura.mensaje_error = provider_detail or str(error)
+    if isinstance(error, FactusApiVersionUnavailableError):
+        factura.status = 'ERROR_INTEGRACION'
+        factura.estado_electronico = 'ERROR_INTEGRACION'
+        safe_assign_charfield(factura, 'codigo_error', 'FACTUS_API_VERSION_UNAVAILABLE')
+        factura.mensaje_error = (
+            'La cuenta de Factus respondió que la API V2 no está disponible para esta empresa. '
+            'Verifique con Factus el acceso de las credenciales sandbox/producción a V2.'
+        )
+    else:
+        factura.status = 'RECHAZADA' if is_validation_error else 'ERROR_INTEGRACION'
+        factura.estado_electronico = factura.status
+        safe_assign_charfield(factura, 'codigo_error', str(status_code or error.__class__.__name__))
+        factura.mensaje_error = provider_detail or str(error)
     safe_assign_json(
         factura,
         'response_json',

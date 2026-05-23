@@ -16,6 +16,7 @@ from apps.facturacion.serializers import FacturaElectronicaSerializer
 from apps.facturacion.use_cases import emit_invoice_use_case
 from apps.facturacion.services import (
     FactusAPIError,
+    FactusApiVersionUnavailableError,
     FactusAuthError,
     FactusValidationError,
 )
@@ -107,6 +108,8 @@ def _factus_http_status_and_code(exc: Exception) -> tuple[int, str]:
         return status.HTTP_200_OK, 'ERROR_PERSISTENCIA'
     if isinstance(exc, FacturaDuplicadaError):
         return status.HTTP_409_CONFLICT, 'DUPLICATE_REFERENCE_CODE'
+    if isinstance(exc, FactusApiVersionUnavailableError):
+        return status.HTTP_502_BAD_GATEWAY, 'FACTUS_API_VERSION_UNAVAILABLE'
     if 'se bloquea la asociación' in detail or 'devolvió number=' in detail or 'devolvió reference_code=' in detail:
         return status.HTTP_409_CONFLICT, 'MISMATCH_DOCUMENTAL'
     if isinstance(exc, FactusValidationError):
@@ -265,8 +268,10 @@ class VentaViewSet(viewsets.ModelViewSet):
             estado_electronico = (
                 'ERROR_PERSISTENCIA'
                 if isinstance(exc, DataError)
-                else (estado_electronico_ui(factura_error) if factura_error else 'ERROR_PERSISTENCIA')
+                else (estado_electronico_ui(factura_error) if factura_error else 'ERROR_INTEGRACION')
             )
+            if isinstance(exc, FactusApiVersionUnavailableError):
+                estado_electronico = 'ERROR_INTEGRACION'
             return Response(
                 {
                     'ok': False,
@@ -288,7 +293,11 @@ class VentaViewSet(viewsets.ModelViewSet):
                     'estado_local': venta.estado,
                     'estado_venta': venta.estado,
                     'estado_electronico': estado_electronico,
-                    'status': estado_electronico if isinstance(exc, DataError) else (factura_error.estado_electronico if factura_error else estado_electronico),
+                    'status': (
+                        estado_electronico
+                        if isinstance(exc, (DataError, FactusApiVersionUnavailableError))
+                        else (factura_error.estado_electronico if factura_error else estado_electronico)
+                    ),
                     'resultado_electronico': _electronic_outcome(estado_electronico),
                     'cufe': factura_error.cufe if factura_error else '',
                     'uuid': factura_error.uuid if factura_error else '',
