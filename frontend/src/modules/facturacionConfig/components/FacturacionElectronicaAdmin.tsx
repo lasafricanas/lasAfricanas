@@ -14,7 +14,7 @@ const TECH_STATUS_OK = (facturacion: ConfiguracionFacturacion) =>
     .some((doc) => Boolean((facturacion as Record<string, unknown>)[`factus_${doc}_is_valid`]));
 
 const DOCUMENTS = [
-  { key: 'factura_venta', label: 'Factura de venta' },
+  { key: 'factura_venta', label: 'Factura electrónica de venta' },
   { key: 'nota_credito', label: 'Nota crédito' },
   { key: 'nota_debito', label: 'Nota débito' },
   { key: 'documento_soporte', label: 'Documento soporte' },

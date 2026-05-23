@@ -1608,7 +1608,7 @@ class NumberingRangeResolutionTests(TestCase):
         )
         with self.assertRaises(FactusValidationError) as exc:
             resolve_numbering_range(document_code='FACTURA_VENTA')
-        self.assertIn('no es válido en Factus para factura de venta', str(exc.exception))
+        self.assertIn('no es válido en Factus para factura electrónica de venta', str(exc.exception))
         rango.refresh_from_db()
         self.assertFalse(rango.is_selected_local)
 
@@ -1840,7 +1840,7 @@ class NumberingRangeDocumentMappingTests(TestCase):
         self.assertEqual(_resolve_document_code({'document': 'NADS'}), 'NOTA_AJUSTE_DOCUMENTO_SOPORTE')
 
     def test_normalizacion_documental_admite_alias_texto(self):
-        self.assertEqual(normalize_local_document_code('Factura de Venta', default=''), 'FACTURA_VENTA')
+        self.assertEqual(normalize_local_document_code('Factura electrónica de venta', default=''), 'FACTURA_VENTA')
         self.assertEqual(normalize_local_document_code('NOTA CRÉDITO', default=''), 'NOTA_CREDITO')
         self.assertEqual(normalize_local_document_code('Nota Débito', default=''), 'NOTA_DEBITO')
         self.assertEqual(normalize_local_document_code('Documento Soporte', default=''), 'DOCUMENTO_SOPORTE')
@@ -1850,7 +1850,7 @@ class NumberingRangeDocumentMappingTests(TestCase):
         )
 
     def test_document_matches_local_code_acepta_texto_y_codigo(self):
-        self.assertTrue(document_matches_local_code('FACTURA_VENTA', 'Factura de Venta'))
+        self.assertTrue(document_matches_local_code('FACTURA_VENTA', 'Factura electrónica de venta'))
         self.assertTrue(document_matches_local_code('FACTURA_VENTA', '21'))
         self.assertTrue(document_matches_local_code('NOTA_CREDITO', 'Nota Crédito'))
         self.assertTrue(document_matches_local_code('NOTA_CREDITO', '22'))
