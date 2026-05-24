@@ -85,7 +85,7 @@ type DocumentoPreview = {
   efectivoRecibido: number;
   cambio: number;
   cufe?: string;
-  qrUrl?: string;
+  qrData?: string;
   qrImageUrl?: string;
   referenceCode?: string;
   resolucion?: string;
@@ -217,6 +217,32 @@ const buildDocumentoPreviewFromVenta = (
       total: parseMoneyCOP(detalle.total),
     })) ?? [];
 
+  const cufe =
+    facturaVenta?.cufe ||
+    emision?.factura_electronica?.cufe ||
+    emision?.cufe ||
+    undefined;
+  const emisionAny = emision as Record<string, any> | undefined;
+  const qrDataRaw =
+    emision?.qr_data ||
+    emisionAny?.qr ||
+    emision?.factura_electronica?.qr_data ||
+    (emision?.factura_electronica as Record<string, any> | undefined)?.qr ||
+    emision?.pos_ticket?.qr_data ||
+    (emision?.pos_ticket as Record<string, any> | undefined)?.qr ||
+    facturaVenta?.qr_data ||
+    (facturaVenta as Record<string, any> | undefined)?.qr ||
+    facturaVenta?.public_url ||
+    (typeof finalFields.public_url === 'string' ? finalFields.public_url : undefined) ||
+    (typeof finalFields.qr === 'string' ? finalFields.qr : undefined) ||
+    emision?.factura_lista?.public_url ||
+    emision?.factura_lista?.factus_qr ||
+    emision?.factura_lista?.qr_url ||
+    emision?.pos_ticket?.qr_url ||
+    undefined;
+  const qrData = String(qrDataRaw || '').trim() ||
+    (cufe ? `https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=${encodeURIComponent(cufe)}` : undefined);
+
   return {
     tipo: ventaPreview.tipo_comprobante as DocumentoPreview['tipo'],
     numero: resolveOfficialFacturaNumber(ventaPreview, emision) || `#${ventaPreview.id}`,
@@ -237,24 +263,8 @@ const buildDocumentoPreviewFromVenta = (
     totalCobro: parseMoneyCOP(ventaPreview.total),
     efectivoRecibido: parseMoneyCOP(ventaPreview.efectivo_recibido ?? 0),
     cambio: parseMoneyCOP(ventaPreview.cambio ?? 0),
-    cufe:
-      facturaVenta?.cufe ||
-      emision?.factura_electronica?.cufe ||
-      emision?.cufe ||
-      undefined,
-    qrUrl:
-      emision?.qr_data ||
-      emision?.factura_electronica?.qr_data ||
-      emision?.pos_ticket?.qr_data ||
-      facturaVenta?.qr_data ||
-      facturaVenta?.public_url ||
-      (typeof finalFields.public_url === 'string' ? finalFields.public_url : undefined) ||
-      (typeof finalFields.qr === 'string' ? finalFields.qr : undefined) ||
-      emision?.factura_lista?.public_url ||
-      emision?.factura_lista?.factus_qr ||
-      emision?.factura_lista?.qr_url ||
-      emision?.pos_ticket?.qr_url ||
-      undefined,
+    cufe,
+    qrData,
     qrImageUrl:
       emision?.factura_lista?.qr_image ||
       emision?.factura_lista?.factus_qr ||
@@ -2045,7 +2055,7 @@ export default function Ventas() {
                   resolucionLineas={documentoPreview.resolucionLineas || []}
                   empresa={empresa}
                   cufe={documentoPreview.cufe}
-                  qrUrl={documentoPreview.qrUrl}
+                  qrData={documentoPreview.qrData}
                   qrImageUrl={documentoPreview.qrImageUrl}
                   referenceCode={documentoPreview.referenceCode}
                   representacionGrafica={documentoPreview.representacionGrafica}
@@ -2081,7 +2091,7 @@ export default function Ventas() {
                       resolucion: documentoPreview.resolucion || 'Documento pendiente de emisión electrónica',
                       empresa,
                       cufe: documentoPreview.cufe,
-                      qrUrl: documentoPreview.qrUrl,
+                      qrData: documentoPreview.qrData,
                       qrImageUrl: documentoPreview.qrImageUrl,
                       referenceCode: documentoPreview.referenceCode,
                       representacionGrafica: documentoPreview.representacionGrafica,
@@ -2120,7 +2130,7 @@ export default function Ventas() {
                       resolucion: documentoPreview.resolucion || 'Documento pendiente de emisión electrónica',
                       empresa,
                       cufe: documentoPreview.cufe,
-                      qrUrl: documentoPreview.qrUrl,
+                      qrData: documentoPreview.qrData,
                       qrImageUrl: documentoPreview.qrImageUrl,
                       referenceCode: documentoPreview.referenceCode,
                       representacionGrafica: documentoPreview.representacionGrafica,
