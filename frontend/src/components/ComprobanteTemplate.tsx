@@ -139,6 +139,11 @@ export default function ComprobanteTemplate({
   const horaDocumento = formatHoraDocumento(fecha);
   const tituloDocumento = getTituloDocumento(tipo);
   const estadoVisual = getEstadoVisual(estado);
+  const emissionNormalized = (emissionStatusLabel || '').toUpperCase();
+  const isPendingDian =
+    emissionNormalized.includes('PENDIENTE') || emissionNormalized.includes('REINTENTO');
+  const isAceptadaDian =
+    emissionNormalized.includes('ACEPTADA') || Boolean(cufe) || Boolean(qrImageUrl || qrUrl);
   const detallesMostrar =
     detalles.length > 0
       ? detalles
@@ -307,7 +312,7 @@ export default function ComprobanteTemplate({
         {cufe ? <span className="w-px self-stretch bg-slate-300" aria-hidden="true" /> : null}
         <div className="min-w-0 flex-1">
           {emissionStatusLabel ? (
-            <p className="mt-1 text-[8px] font-semibold text-slate-700">Estado emisión: {emissionStatusLabel}</p>
+            <p className="mt-1 text-[8px] font-semibold text-slate-700">Estado electrónico: {emissionStatusLabel}</p>
           ) : null}
           <div className="text-center">
             <img src={getLogoEmpresa(empresa)} alt="Logo empresa" className="mx-auto mb-1.5 h-11 max-w-[52mm] rounded-lg object-contain" />
@@ -410,8 +415,16 @@ export default function ComprobanteTemplate({
               <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto h-24 w-24 object-contain" />
             ) : qrUrl ? (
               <p className="break-all text-[8px]">Verificación: {qrUrl}</p>
+            ) : isPendingDian ? (
+              <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[8px] text-amber-800">
+                Documento pendiente de validación DIAN. No contiene CUFE definitivo.
+              </div>
             ) : (
-              <div className="rounded border border-slate-300 p-2 text-[8px] text-slate-500">Espacio reservado para QR DIAN</div>
+              <div className="rounded border border-slate-300 p-2 text-[8px] text-slate-500">
+                {isAceptadaDian
+                  ? 'QR DIAN no disponible en esta emisión.'
+                  : 'QR DIAN disponible cuando Factus/DIAN acepte el documento.'}
+              </div>
             )}
           </div>
           <p className="mt-2 px-1 text-center text-[8px] leading-relaxed text-slate-700">
