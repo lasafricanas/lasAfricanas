@@ -155,13 +155,35 @@ const resolveOfficialFacturaNumber = (
 
 const buildFacturaStatusText = (venta: Venta | null, isSubmitting: boolean): string => {
   if (isSubmitting) return 'Emitiendo en Factus...';
+  const estadoElectronico = String(
+    venta?.factura_electronica?.estado || venta?.factura_electronica?.status || ''
+  ).toUpperCase();
   const number = resolveOfficialFacturaNumber(venta, null);
-  if (number && !number.startsWith('FAC-')) return number;
-  const estado = String(venta?.factura_electronica?.estado || venta?.estado || '').toUpperCase();
-  if (estado === 'PENDIENTE_REINTENTO') return 'Pendiente de reintento';
-  if (estado === 'ERROR_INTEGRACION' || estado === 'ERROR_PERSISTENCIA') return 'Error técnico de emisión';
-  if (estado === 'RECHAZADA') return 'Rechazada';
-  return 'Pendiente de emisión';
+  if (estadoElectronico === 'ACEPTADA' || estadoElectronico === 'ACEPTADA_CON_OBSERVACIONES') {
+    return number || 'Aceptada';
+  }
+  if (estadoElectronico === 'PENDIENTE_REINTENTO') return 'Pendiente DIAN';
+  if (estadoElectronico === 'RECHAZADA') return 'Rechazada';
+  if (estadoElectronico === 'ERROR_INTEGRACION' || estadoElectronico === 'ERROR_PERSISTENCIA') {
+    return 'Error de emisión';
+  }
+  return 'Se genera al facturar';
+};
+
+const getFacturaStatusStyle = (venta: Venta | null, isSubmitting: boolean): string => {
+  if (isSubmitting) return 'bg-blue-100 text-blue-800 border-blue-200';
+  const estadoElectronico = String(
+    venta?.factura_electronica?.estado || venta?.factura_electronica?.status || ''
+  ).toUpperCase();
+  if (estadoElectronico === 'ACEPTADA' || estadoElectronico === 'ACEPTADA_CON_OBSERVACIONES') {
+    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+  }
+  if (estadoElectronico === 'PENDIENTE_REINTENTO') return 'bg-amber-100 text-amber-800 border-amber-200';
+  if (estadoElectronico === 'RECHAZADA') return 'bg-red-100 text-red-800 border-red-200';
+  if (estadoElectronico === 'ERROR_INTEGRACION' || estadoElectronico === 'ERROR_PERSISTENCIA') {
+    return 'bg-orange-100 text-orange-800 border-orange-200';
+  }
+  return 'bg-slate-100 text-slate-700 border-slate-200';
 };
 
 const buildDocumentoPreviewFromVenta = (
@@ -1466,13 +1488,18 @@ export default function Ventas() {
 
           <div className="space-y-2">
             <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Generar factura
+              Factura electrónica
             </label>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700">
+            <div className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${getFacturaStatusStyle(ventaBorrador, guardandoBorrador)}`}>
               {configuracion
                 ? buildFacturaStatusText(ventaBorrador, guardandoBorrador)
                 : 'Pendiente de configuración técnica'}
             </div>
+            <p className="text-[11px] text-slate-500">
+              {String(configuracion?.ambiente_factus || '').toUpperCase() === 'SANDBOX'
+                ? 'En pruebas, la factura puede quedar pendiente mientras Factus/DIAN valida el documento.'
+                : 'Factus asigna el número electrónico al emitir la factura.'}
+            </p>
           </div>
 
           <div className="space-y-2">
