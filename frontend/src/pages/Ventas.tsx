@@ -34,7 +34,6 @@ import ComprobanteTemplate, {
 import {
   exportComprobantePdf,
   POS_PAPER_WIDTH_MM,
-  POS_PAPER_WIDTH_MM_COMPACT,
   printComprobante,
   type PosPaperWidthMm,
 } from '../utils/printComprobante';
@@ -1988,9 +1987,12 @@ export default function Ventas() {
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-300 text-slate-700'
                   }`}
-                  onClick={() => setDocumentoFormato('POS')}
+                  onClick={() => {
+                    setDocumentoFormato('POS');
+                    setDocumentoPosPaperWidthMm(POS_PAPER_WIDTH_MM);
+                  }}
                 >
-                  Formato POS
+                  POS
                 </button>
                 <button
                   type="button"
@@ -2001,34 +2003,8 @@ export default function Ventas() {
                   }`}
                   onClick={() => setDocumentoFormato('CARTA')}
                 >
-                  Formato Carta/A4
+                  Carta/A4
                 </button>
-                {documentoFormato === 'POS' ? (
-                  <>
-                    <button
-                      type="button"
-                      className={`rounded border px-3 py-1 text-xs font-semibold ${
-                        documentoPosPaperWidthMm === POS_PAPER_WIDTH_MM
-                          ? 'border-emerald-600 bg-emerald-600 text-white'
-                          : 'border-slate-300 text-slate-700'
-                      }`}
-                      onClick={() => setDocumentoPosPaperWidthMm(POS_PAPER_WIDTH_MM)}
-                    >
-                      POS 80 mm
-                    </button>
-                    <button
-                      type="button"
-                      className={`rounded border px-3 py-1 text-xs font-semibold ${
-                        documentoPosPaperWidthMm === POS_PAPER_WIDTH_MM_COMPACT
-                          ? 'border-emerald-600 bg-emerald-600 text-white'
-                          : 'border-slate-300 text-slate-700'
-                      }`}
-                      onClick={() => setDocumentoPosPaperWidthMm(POS_PAPER_WIDTH_MM_COMPACT)}
-                    >
-                      POS 75 mm
-                    </button>
-                  </>
-                ) : null}
               </div>
               <div className="max-h-[70vh] overflow-auto rounded border border-slate-200 bg-slate-50 p-4">
                 <ComprobanteTemplate

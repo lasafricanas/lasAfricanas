@@ -215,9 +215,7 @@ export default function ComprobanteTemplate({
               <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto mt-2 h-[120px] w-[120px] border border-slate-300 bg-white p-1" />
             ) : qrValue ? (
               <div className="mx-auto mt-2 text-center">
-                <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-700">QR DIAN</p>
                 <QRCodeSVG className="mx-auto block" value={qrValue} size={cartaQrSize} level="M" includeMargin={false} />
-                <p className="mt-1 text-[9px] text-slate-600">Verifique en DIAN</p>
               </div>
             ) : null}
           </div>
@@ -300,7 +298,6 @@ export default function ComprobanteTemplate({
             </p>
           ) : null}
           {representacionGrafica ? <p className="mt-1">{representacionGrafica}</p> : null}
-          {qrValue ? <p className="mt-1 text-center text-[9px]">Escanee para verificar en DIAN.</p> : null}
           {resolutionRows.length > 0 ? (
             <div className="mt-2 border-t border-slate-300 pt-2 text-center">
               {resolutionRows.map((line, index) => (
@@ -319,11 +316,11 @@ export default function ComprobanteTemplate({
       style={{ maxWidth: `${posPaperWidthMm + 2}mm` }}
     >
       {cufe ? (
-        <aside className="cufe-vertical absolute left-[4px] top-1/2 max-h-[78%] overflow-hidden whitespace-nowrap text-center text-[6px] leading-none text-slate-800 [transform:translateY(-50%)_rotate(180deg)] [writing-mode:vertical-rl]">
+        <aside className="cufe-vertical absolute left-[4px] top-1/2 max-h-[82%] overflow-hidden whitespace-nowrap text-center text-[7.5px] leading-[1.05] text-slate-800 [transform:translateY(-50%)_rotate(180deg)] [writing-mode:vertical-rl]">
           CUFE: {cufe}
         </aside>
       ) : null}
-      <div className="receipt-content min-w-0" style={cufe ? { paddingLeft: "14px" } : undefined}>
+      <div className="receipt-content min-w-0" style={cufe ? { paddingLeft: "12px" } : undefined}>
         <div className="min-w-0 flex-1">
           {emissionStatusLabel ? (
             <p className="mt-1 text-[8px] font-semibold text-slate-700">Estado electrónico: {emissionStatusLabel}</p>
@@ -420,24 +417,16 @@ export default function ComprobanteTemplate({
             ))}
           </div>
 
-          <div className="qr-dian-pos mx-auto my-[8px] flex w-full flex-col items-center justify-center text-center">
+          <div className="qr-dian-pos mx-auto my-[8px] flex w-full items-center justify-center text-center">
             {qrImageUrl ? (
-              <div className="flex w-full flex-col items-center justify-center text-center">
-                <p className="qr-title mb-[3px] text-center text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <img
-                  src={qrImageUrl}
-                  alt="QR factura electrónica"
-                  className="mx-auto block object-contain"
-                  style={{ width: `${posQrSize}px`, height: `${posQrSize}px` }}
-                />
-                <p className="qr-caption mt-[3px] text-center text-[6px] text-slate-600">Verifique en DIAN</p>
-              </div>
+              <img
+                src={qrImageUrl}
+                alt="QR factura electrónica"
+                className="mx-auto block object-contain"
+                style={{ width: `${posQrSize}px`, height: `${posQrSize}px` }}
+              />
             ) : qrValue ? (
-              <div className="flex w-full flex-col items-center justify-center text-center">
-                <p className="qr-title mb-[3px] text-center text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <QRCodeSVG className="mx-auto block" value={qrValue} size={posQrSize} level="M" includeMargin={false} />
-                <p className="qr-caption mt-[3px] text-center text-[6px] text-slate-600">Verifique en DIAN</p>
-              </div>
+              <QRCodeSVG className="mx-auto block" value={qrValue} size={posQrSize} level="M" includeMargin={false} />
             ) : isPendingDian ? (
               <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[8px] text-amber-800">
                 Documento pendiente de validación DIAN. No contiene CUFE definitivo.
@@ -445,8 +434,8 @@ export default function ComprobanteTemplate({
             ) : (
               <div className="rounded border border-slate-300 p-2 text-[8px] text-slate-500">
                 {isAceptadaDian
-                  ? 'QR DIAN no disponible en esta emisión.'
-                  : 'QR DIAN disponible cuando Factus/DIAN acepte el documento.'}
+                  ? 'QR no disponible en esta emisión.'
+                  : 'QR disponible cuando Factus/DIAN acepte el documento.'}
               </div>
             )}
           </div>
