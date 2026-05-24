@@ -1,6 +1,7 @@
 """Modelos de facturación electrónica integrados con Factus."""
 
 from django.db import models
+from django.db.models import Q
 
 
 class FacturaElectronica(models.Model):
@@ -154,6 +155,17 @@ class FacturaElectronica(models.Model):
             'factus_numbering_range_id': self.factus_numbering_range_id,
             'factus_numbering_range_name': self.factus_numbering_range_name or '',
         }
+
+
+def get_blocking_pending_factus_invoice(*, exclude_factura_id: int | None = None) -> FacturaElectronica | None:
+    """Retorna la factura bloqueante pendiente en Factus/DIAN sin CUFE definitivo."""
+    queryset = FacturaElectronica.objects.filter(
+        estado_electronico='PENDIENTE_REINTENTO',
+        codigo_error='FACTUS_PENDING_DIAN_409',
+    ).filter(Q(cufe='') | Q(cufe__isnull=True)).order_by('created_at')
+    if exclude_factura_id:
+        queryset = queryset.exclude(pk=exclude_factura_id)
+    return queryset.first()
 
 
 class NotaCreditoElectronica(models.Model):

@@ -1226,18 +1226,24 @@ export default function Ventas() {
         });
         setDocumentoFormato('POS');
         setDocumentoPreview(buildDocumentoPreviewFromVenta(ventaFacturada, emision));
-        const pendingDian = String(emision.estado_electronico || emision.status || '').toUpperCase() === 'PENDIENTE_REINTENTO' && emision.error_code === 'FACTUS_PENDING_DIAN_409';
+        const isPendingRetry = String(emision.estado_electronico || emision.status || '').toUpperCase() === 'PENDIENTE_REINTENTO';
+        const pendingDian = isPendingRetry && emision.error_code === 'FACTUS_PENDING_DIAN_409';
+        const blockingPending = isPendingRetry && emision.error_code === 'FACTUS_PENDING_DIAN_BLOCKING';
         setMensaje(
-          pendingDian
-            ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni QR DIAN.'
+          blockingPending
+            ? 'Hay una factura pendiente en Factus/DIAN. Sincronice la factura pendiente antes de emitir una nueva.'
+            : pendingDian
+              ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.'
             : emision.factus_sent
               ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
               : emision.message || 'Factura local confirmada sin envío electrónico.'
         );
         showNotification({
-          type: pendingDian ? 'warning' : emision.factus_sent ? 'success' : 'error',
-          message: pendingDian
-            ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni QR DIAN.'
+          type: pendingDian || blockingPending ? 'warning' : emision.factus_sent ? 'success' : 'error',
+          message: blockingPending
+            ? 'Hay una factura pendiente en Factus/DIAN. Sincronice la factura pendiente antes de emitir una nueva.'
+            : pendingDian
+              ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.'
             : emision.factus_sent
               ? `Emitida en Factus. CUFE: ${emision.cufe || 'N/D'} Ref: ${emision.reference_code || 'N/D'}`
               : emision.message || 'No se pudo confirmar emisión electrónica.',

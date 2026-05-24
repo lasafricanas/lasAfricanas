@@ -9,7 +9,7 @@ from django.db import DataError, transaction
 from django.utils import timezone
 
 from apps.facturacion.exceptions import FacturaDuplicadaError, FacturaPersistenciaError
-from apps.facturacion.models import FacturaElectronica
+from apps.facturacion.models import FacturaElectronica, get_blocking_pending_factus_invoice
 from apps.facturacion.services.document_fetcher import sync_existing_pending_invoice
 from apps.facturacion.services.download_invoice_files import download_pdf, download_xml
 from apps.facturacion.services.electronic_state_machine import (
@@ -659,6 +659,41 @@ def facturar_venta(
             return sync_existing_pending_invoice(factura=factura_existente, venta=venta, triggered_by=triggered_by)
         if factura_existente and factura_existente.estado_electronico == 'PENDIENTE_REINTENTO' and force_resend_pending:
             logger.warning('facturar_venta.reenvio_forzado_en_proceso venta_id=%s numero=%s', venta.id, factura_existente.number)
+
+        blocking_pending = get_blocking_pending_factus_invoice(exclude_factura_id=getattr(factura_existente, 'id', None))
+        if blocking_pending:
+            logger.warning(
+                'facturar_venta.blocked_by_pending_dian venta_id=%s blocking_factura_id=%s blocking_venta_id=%s',
+                venta.id,
+                blocking_pending.id,
+                blocking_pending.venta_id,
+            )
+            factura, _ = FacturaElectronica.objects.update_or_create(
+                venta=venta,
+                defaults={
+                    'estado_electronico': 'PENDIENTE_REINTENTO',
+                    'codigo_error': 'FACTUS_PENDING_DIAN_BLOCKING',
+                    'mensaje_error': 'Existe una factura pendiente de validación en Factus/DIAN. Sincronice o espere antes de emitir una nueva factura electrónica.',
+                    'number': (factura_existente.number if factura_existente and factura_existente.number else ''),
+                    'reference_code': (factura_existente.reference_code if factura_existente and factura_existente.reference_code else ''),
+                    'response_json': build_attempt_trace(
+                        factura=factura_existente,
+                        payload={},
+                        numero=str(venta.numero_comprobante or '').strip(),
+                        reference_code=str(factura_existente.reference_code or '') if factura_existente else '',
+                        triggered_by=triggered_by,
+                        status='PENDIENTE_REINTENTO',
+                        error={
+                            'error_type': 'FactusPendingDianBlocking',
+                            'technical_status': 'FACTUS_PENDING_DIAN_BLOCKING',
+                            'message': 'Existe una factura pendiente de validación en Factus/DIAN. Sincronice o espere antes de emitir una nueva factura electrónica.',
+                            'blocking_factura_id': blocking_pending.id,
+                            'blocking_venta_id': blocking_pending.venta_id,
+                        },
+                    ),
+                },
+            )
+            return factura
 
         local_totals = sync_sale_totals_before_emit(venta)
         payload = _build_and_log_factus_payload(venta)

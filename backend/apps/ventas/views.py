@@ -340,13 +340,18 @@ class VentaViewSet(viewsets.ModelViewSet):
             )
 
         is_pending = factura.estado_electronico == 'PENDIENTE_REINTENTO'
+        is_blocking_pending = factura.codigo_error == 'FACTUS_PENDING_DIAN_BLOCKING'
         resultado_electronico = _electronic_outcome(factura.estado_electronico)
         data = {
             'ok': True,
             'message': (
-                'La factura ya fue recibida por Factus y quedó pendiente de envío/validación en DIAN.'
-                if is_pending
-                else 'Factura electrónica generada correctamente'
+                'Existe una factura pendiente de validación en Factus/DIAN. Sincronice o espere antes de emitir una nueva factura electrónica.'
+                if is_blocking_pending
+                else (
+                    'La factura ya fue recibida por Factus y quedó pendiente de envío/validación en DIAN.'
+                    if is_pending
+                    else 'Factura electrónica generada correctamente'
+                )
             ),
             'venta_id': venta.id,
             'venta': VentaDetailSerializer(venta).data,
@@ -363,7 +368,7 @@ class VentaViewSet(viewsets.ModelViewSet):
             'uuid': factura.uuid,
             'reference_code': factura.reference_code,
             'pos_ticket': build_pos_ticket_payload(venta, factura),
-            'factus_sent': True,
+            'factus_sent': False if is_blocking_pending else True,
             'pdf_url': factura.pdf_url,
             'xml_url': factura.xml_url,
             'xml_disponible': bool(factura.xml_local_path),
@@ -896,7 +901,7 @@ class CajaViewSet(viewsets.GenericViewSet):
                 'reference_code': factura.reference_code,
                 'send_email': factura.send_email_enabled,
                 'pos_ticket': build_pos_ticket_payload(venta, factura),
-                'factus_sent': True,
+                'factus_sent': False if is_blocking_pending else True,
                 'errores': [],
                 'warnings': warnings,
                 'xml_disponible': bool(factura.xml_local_path),
