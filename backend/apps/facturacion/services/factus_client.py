@@ -217,9 +217,13 @@ class FactusClient:
         self.invoice_list_path = self.bills_list_path
         self.invoice_download_xml_path = self.bill_download_xml_path
         self.invoice_download_pdf_path = self.bill_download_pdf_path
-        self.validate_timeout_seconds = int(config('FACTUS_VALIDATE_TIMEOUT_SECONDS', default=10))
+        self.validate_timeout_seconds = int(
+            config('FACTUS_VALIDATE_TIMEOUT', default=config('FACTUS_VALIDATE_TIMEOUT_SECONDS', default=8))
+        )
         self.default_timeout_seconds = int(config('FACTUS_DEFAULT_TIMEOUT_SECONDS', default=45))
-        self.download_timeout_seconds = int(config('FACTUS_DOWNLOAD_TIMEOUT_SECONDS', default=45))
+        self.download_timeout_seconds = int(
+            config('FACTUS_DOWNLOAD_TIMEOUT', default=config('FACTUS_DOWNLOAD_TIMEOUT_SECONDS', default=45))
+        )
         self.invoice_events_path = self.bill_events_path
         self.invoice_tacit_acceptance_path = self.bill_tacit_acceptance_path
         self.invoice_delete_path = self.bill_delete_by_reference_path

@@ -832,6 +832,34 @@ class FacturarVentaPersistenciaCriticaTests(TestCase):
         self.assertEqual(factura.qr_image_url, '')
         self.assertTrue(factura.qr_image_data.startswith('data:image/png;base64,'))
 
+    @patch('apps.facturacion.services.facturar_venta.FactusClient.get_invoice')
+    @patch('apps.facturacion.services.facturar_venta.resolve_numbering_range')
+    @patch('apps.facturacion.services.facturar_venta.build_invoice_payload')
+    @patch('apps.facturacion.services.facturar_venta.FactusClient.create_and_validate_invoice')
+    def test_facturar_venta_fast_mode_no_genera_qr_ni_get_invoice(
+        self,
+        mocked_create_validate,
+        mocked_build_payload,
+        mocked_resolve_range,
+        mocked_get_invoice,
+    ):
+        mocked_build_payload.return_value = {
+            'numbering_range_id': 1,
+            'customer': {'identification': '5555', 'names': 'Cliente QR Largo', 'identification_document_id': 3},
+            'items': [{'code_reference': 'PR-QR-LARGO', 'quantity': 1}],
+            'send_email': False,
+        }
+        mocked_resolve_range.return_value = RangoNumeracionDIAN(prefijo='FV', factus_range_id=1)
+        mocked_create_validate.return_value = {
+            'data': {'bill': {'status': 'valid', 'number': 'FV9001', 'reference_code': 'FV9001', 'cufe': 'CUFE-9001', 'uuid': 'UUID-9001', 'qr': 'https://factus/qr/fv9001'}}
+        }
+
+        factura = facturar_venta(self.venta.id, triggered_by=self.user, fast_mode=True)
+        factura.refresh_from_db()
+        self.assertEqual(factura.estado_electronico, 'ACEPTADA')
+        mocked_get_invoice.assert_not_called()
+        self.assertFalse(bool(factura.qr))
+
     @patch('apps.facturacion.services.facturar_venta.download_xml')
     @patch('apps.facturacion.services.facturar_venta.download_pdf')
     @patch('apps.facturacion.services.facturar_venta.resolve_numbering_range')

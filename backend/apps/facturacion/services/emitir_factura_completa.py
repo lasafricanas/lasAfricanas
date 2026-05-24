@@ -22,7 +22,7 @@ def emitir_factura_completa(
     *,
     include_assets: bool = False,
 ) -> dict[str, Any]:
-    factura = facturar_venta(venta_id, triggered_by=triggered_by)
+    factura = facturar_venta(venta_id, triggered_by=triggered_by, fast_mode=True)
     warnings: list[dict[str, str]] = []
 
     estado_electronico = factura.estado_electronico
