@@ -25,7 +25,6 @@ from apps.facturacion.services.factus_client import (
 )
 from apps.facturacion.services.factus_payload_builder import build_invoice_payload
 from apps.facturacion.services.consecutivo_service import resolve_electronic_numbering_range_id
-from apps.facturacion.services.generate_qr_dian import generate_qr_dian
 from apps.facturacion.services.persistence import (
     assign_qr_image_fields,
     build_attempt_trace,
@@ -537,7 +536,10 @@ def facturar_venta(
     triggered_by: Usuario | None = None,
     *,
     force_resend_pending: bool = False,
+    fast_mode: bool = True,
 ) -> FacturaElectronica:
+    perf_total_started_at = time.monotonic()
+    perf_stage_started_at = perf_total_started_at
     logger.info('facturar_venta.inicio venta_id=%s user_id=%s', venta_id, getattr(triggered_by, 'id', None))
     with transaction.atomic():
         venta = (
@@ -650,7 +652,10 @@ def facturar_venta(
             return factura
 
         local_totals = sync_sale_totals_before_emit(venta)
+        logger.info('perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s', venta.id, 'cierre_local', round((time.monotonic() - perf_stage_started_at) * 1000, 2))
+        perf_stage_started_at = time.monotonic()
         payload = _build_and_log_factus_payload(venta)
+        logger.info('perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s', venta.id, 'build_payload', round((time.monotonic() - perf_stage_started_at) * 1000, 2))
         validate_customer_for_factus(payload.get('customer', {}), venta)
         validate_payload_tax_consistency(payload, venta)
         logger.info(
@@ -728,7 +733,14 @@ def facturar_venta(
             ctx.payload.get('numbering_range_id'),
             ctx.payload.get('operation_type'),
         )
+        perf_validate_started_at = time.monotonic()
         response_json = client.create_and_validate_invoice(ctx.payload)
+        logger.info(
+            'perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s',
+            ctx.venta.id,
+            'factus_validate',
+            round((time.monotonic() - perf_validate_started_at) * 1000, 2),
+        )
     except FactusPendingDianError as exc:
         logger.warning(
             'facturar_venta.factus_409_pendiente_dian venta_id=%s numero=%s reference_code=%s',
@@ -776,7 +788,14 @@ def facturar_venta(
                         refreshed_id,
                     )
                     try:
+                        perf_validate_started_at = time.monotonic()
                         response_json = client.create_and_validate_invoice(ctx.payload)
+                        logger.info(
+                            'perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s',
+                            ctx.venta.id,
+                            'factus_validate',
+                            round((time.monotonic() - perf_validate_started_at) * 1000, 2),
+                        )
                         logger.info(
                             'facturar_venta.retry_numbering_range_success venta_id=%s numbering_range_id=%s',
                             ctx.venta.id,
@@ -844,7 +863,7 @@ def facturar_venta(
     response_download_json: dict[str, Any] | None = None
     missing_before = [field for field in ['number', 'cufe', 'status'] if not fields.get(field)]
     perf_get_invoice_started_at = time.monotonic()
-    if missing_before or pending_conciliation_error is not None:
+    if not fast_mode and (missing_before or pending_conciliation_error is not None):
         logger.info(
             'facturar_venta.factus_complemento_inicio venta_id=%s numero=%s faltantes=%s',
             ctx.venta.id,
@@ -904,7 +923,7 @@ def facturar_venta(
             raise
         if not bill_errors:
             bill_errors = _extract_bill_errors(response_show_json)
-    elif pending_conciliation_error is not None:
+    elif not fast_mode and pending_conciliation_error is not None:
         persist_local_validation_error(
             factura=ctx.factura,
             payload=ctx.payload,
@@ -926,6 +945,32 @@ def facturar_venta(
     required_fields = ['cufe', 'number', 'uuid']
     missing_fields = [field for field in required_fields if not fields[field]]
     if missing_fields:
+        if fast_mode:
+            warnings = {'message': 'Respuesta incompleta de Factus', 'missing_fields': missing_fields, 'fast_mode': True}
+            safe_assign_json(
+                ctx.factura,
+                'response_json',
+                build_attempt_trace(
+                    factura=ctx.factura,
+                    payload=ctx.payload,
+                    numero=ctx.numero,
+                    reference_code=ctx.reference_code,
+                    triggered_by=ctx.triggered_by,
+                    status='PENDIENTE_REINTENTO',
+                    response=response_json,
+                    response_show=response_show_json,
+                    response_download=response_download_json,
+                    final_fields=fields,
+                    bill_errors=bill_errors,
+                    warnings=[warnings],
+                ),
+            )
+            ctx.factura.estado_electronico = 'PENDIENTE_REINTENTO'
+            safe_assign_charfield(ctx.factura, 'codigo_error', 'RESPUESTA_INCOMPLETA_FAST_MODE')
+            ctx.factura.mensaje_error = f'Factus no devolvió campos requeridos: {", ".join(missing_fields)}.'
+            ctx.factura.save(update_fields=['status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'updated_at'])
+            logger.warning('facturar_venta.fast_mode_respuesta_incompleta venta_id=%s faltantes=%s', ctx.venta.id, missing_fields)
+            return ctx.factura
         factura.estado_electronico = 'ERROR_PERSISTENCIA'
         safe_assign_charfield(factura, 'codigo_error', 'RESPUESTA_INCOMPLETA')
         factura.mensaje_error = f'Factus no devolvió campos requeridos: {", ".join(missing_fields)}.'
@@ -1048,6 +1093,7 @@ def facturar_venta(
                 )
             ctx.venta.fecha_envio_dian = ctx.venta.fecha_envio_dian or ctx.factura.updated_at
             ctx.venta.save(update_fields=['factura_electronica_uuid', 'factura_electronica_cufe', 'fecha_envio_dian', 'updated_at'])
+            logger.info('perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s', ctx.venta.id, 'persistencia', round((time.monotonic() - perf_validate_started_at) * 1000, 2))
             logger.info(
                 'facturar_venta.persistida venta_id=%s factura=%s status=%s reference_code=%s',
                 ctx.venta.id,
@@ -1055,10 +1101,6 @@ def facturar_venta(
                 ctx.factura.estado_electronico,
                 ctx.factura.reference_code,
             )
-            if ctx.factura.cufe and ctx.factura.number:
-                qr_file = generate_qr_dian(ctx.factura.number, ctx.factura.cufe)
-                ctx.factura.qr.save(qr_file.name, qr_file, save=False)
-                ctx.factura.save(update_fields=['qr', 'updated_at'])
     except (DataError, FacturaPersistenciaError) as exc:
         with transaction.atomic():
             factura = FacturaElectronica.objects.select_for_update().get(pk=factura.pk)
@@ -1086,4 +1128,5 @@ def facturar_venta(
         ctx.factura.estado_electronico,
     )
     logger.info('facturar_venta.fin_ok venta_id=%s factura=%s', ctx.venta.id, ctx.factura.number)
+    logger.info('perf.facturar.total venta_id=%s elapsed_ms=%s', ctx.venta.id, round((time.monotonic() - perf_total_started_at) * 1000, 2))
     return ctx.factura

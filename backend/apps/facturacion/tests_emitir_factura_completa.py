@@ -14,7 +14,7 @@ class EmitirFacturaCompletaFlowTests(SimpleTestCase):
 
         result = emitir_factura_completa(venta_id=1)
 
-        mocked_facturar_venta.assert_called_once_with(1, triggered_by=None)
+        mocked_facturar_venta.assert_called_once_with(1, triggered_by=None, fast_mode=True)
         self.assertIs(result['factura'], factura)
         self.assertEqual(result['warnings'], [])
 
