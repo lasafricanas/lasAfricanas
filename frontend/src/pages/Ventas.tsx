@@ -1237,17 +1237,16 @@ export default function Ventas() {
           return;
         }
         const emision = await ventasApi.facturarEnCaja(ventaIdFacturar);
-        const ventaFacturada = await ventasApi.getVenta(ventaIdFacturar);
-        setVentaBorrador(ventaFacturada);
-        const numeroOficial = resolveOfficialFacturaNumber(ventaFacturada, emision);
+        const numeroOficial = resolveOfficialFacturaNumber(ventaActualizada, emision);
+        setVentaBorrador(ventaActualizada);
         setDocumentoGenerado({
           tipo: 'FACTURA',
-          numero: numeroOficial || `FAC-${ventaFacturada.id}`,
-          cliente: ventaFacturada.cliente_info?.nombre ?? clienteNombre,
-          total: formatCurrencyCOP(ventaFacturada.total),
+          numero: numeroOficial || `FAC-${ventaIdFacturar}`,
+          cliente: ventaActualizada.cliente_info?.nombre ?? clienteNombre,
+          total: formatCurrencyCOP(ventaActualizada.total),
         });
         setDocumentoFormato('POS');
-        setDocumentoPreview(buildDocumentoPreviewFromVenta(ventaFacturada, emision));
+        setDocumentoPreview(buildDocumentoPreviewFromVenta(ventaActualizada, emision));
         const isPendingRetry = String(emision.estado_electronico || emision.status || '').toUpperCase() === 'PENDIENTE_REINTENTO';
         const pendingDian = isPendingRetry && emision.error_code === 'FACTUS_PENDING_DIAN_409';
         const blockingPending = isPendingRetry && emision.error_code === 'FACTUS_PENDING_DIAN_BLOCKING';
@@ -1267,7 +1266,7 @@ export default function Ventas() {
             : pendingDian
               ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.'
             : emision.factus_sent
-              ? `Emitida en Factus. CUFE: ${emision.cufe || 'N/D'} Ref: ${emision.reference_code || 'N/D'}`
+              ? 'Factura electrónica emitida correctamente.'
               : emision.message || 'No se pudo confirmar emisión electrónica.',
           durationMs: 6000,
         });
@@ -1277,17 +1276,16 @@ export default function Ventas() {
 
       const venta = await guardarVentaParaFacturar();
       const emision = await ventasApi.facturarVentaElectronica(venta.id);
-      const ventaEmitida = await ventasApi.getVenta(venta.id);
       resetVentaState();
-      const numeroOficial = resolveOfficialFacturaNumber(ventaEmitida, emision);
+      const numeroOficial = resolveOfficialFacturaNumber(venta, emision);
       setDocumentoGenerado({
         tipo: 'FACTURA',
-        numero: numeroOficial || `FAC-${ventaEmitida.id}`,
+        numero: numeroOficial || `FAC-${venta.id}`,
         cliente: clienteNombre,
         total: formatCurrencyCOP(totals.totalCobro),
       });
       setDocumentoFormato('POS');
-      setDocumentoPreview(buildDocumentoPreviewFromVenta(ventaEmitida, emision));
+      setDocumentoPreview(buildDocumentoPreviewFromVenta(venta, emision));
       setMensaje(
         emision.factus_sent
           ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
@@ -1296,11 +1294,12 @@ export default function Ventas() {
       showNotification({
         type: emision.factus_sent ? 'success' : 'error',
         message: emision.factus_sent
-          ? `Emitida en Factus. CUFE: ${emision.cufe || 'N/D'} Ref: ${emision.reference_code || 'N/D'}`
+          ? 'Factura electrónica emitida correctamente.'
           : emision.message || 'No se pudo confirmar emisión electrónica.',
         durationMs: 6000,
       });
       logResultadoFacturacion(emision);
+      ventasApi.getVenta(venta.id).then(setVentaBorrador).catch(() => undefined);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudo facturar. Revisa la conexión.';
       setMensaje(message);

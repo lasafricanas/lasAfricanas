@@ -8,6 +8,7 @@ from django.db.models import Count, Q, Prefetch
 from django.db import DataError, transaction
 from django.utils import timezone
 from datetime import datetime, time
+import time as time_perf
 import logging
 
 from apps.facturacion.exceptions import FacturaDuplicadaError, FacturaPersistenciaError
@@ -43,6 +44,40 @@ from .serializers import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def build_facturar_response_light(venta, factura, warnings=None, message='Factura electrónica emitida correctamente.', ok=True, factus_sent=True):
+    warnings = warnings or []
+    return {
+        'ok': ok,
+        'venta_id': venta.id if venta else None,
+        'estado_local': getattr(venta, 'estado', ''),
+        'estado_venta': getattr(venta, 'estado', ''),
+        'estado_electronico': estado_electronico_ui(factura) if factura else 'ERROR_INTEGRACION',
+        'factus_sent': bool(factus_sent),
+        'number': getattr(factura, 'number', '') if factura else '',
+        'cufe': getattr(factura, 'cufe', '') if factura else '',
+        'uuid': getattr(factura, 'uuid', '') if factura else '',
+        'reference_code': getattr(factura, 'reference_code', '') if factura else '',
+        'error_code': getattr(factura, 'codigo_error', '') if factura else '',
+        'message': message,
+        'factura_electronica': {
+            'id': getattr(factura, 'id', None) if factura else None,
+            'venta': getattr(factura, 'venta_id', None) if factura else None,
+            'number': getattr(factura, 'number', '') if factura else '',
+            'cufe': getattr(factura, 'cufe', '') if factura else '',
+            'uuid': getattr(factura, 'uuid', '') if factura else '',
+            'reference_code': getattr(factura, 'reference_code', '') if factura else '',
+            'estado': getattr(factura, 'estado_electronico', '') if factura else '',
+            'codigo_error': getattr(factura, 'codigo_error', '') if factura else '',
+            'mensaje_error': getattr(factura, 'mensaje_error', '') if factura else '',
+            'pdf_url': getattr(factura, 'pdf_url', '') if factura else '',
+            'xml_url': getattr(factura, 'xml_url', '') if factura else '',
+            'public_url': getattr(factura, 'public_url', '') if factura else '',
+        },
+        'pos_ticket': build_pos_ticket_payload(venta, factura) if venta and factura else None,
+        'warnings': warnings,
+    }
 
 
 def _is_admin(user):
@@ -243,6 +278,7 @@ class VentaViewSet(viewsets.ModelViewSet):
         return VentaDetailSerializer
 
     def _emitir_factura_electronica(self, venta_id, user):
+        perf_endpoint_started_at = time_perf.monotonic()
         try:
             logger.info('ventas.facturar.enviando_factus venta_id=%s', venta_id)
             use_case_result = emit_invoice_use_case(
@@ -272,45 +308,16 @@ class VentaViewSet(viewsets.ModelViewSet):
             )
             if isinstance(exc, FactusApiVersionUnavailableError):
                 estado_electronico = 'ERROR_INTEGRACION'
-            return Response(
-                {
-                    'ok': False,
-                    'message': str(exc),
-                    'error_code': codigo_error,
-                    'codigo_error': codigo_error,
-                    'mensaje_error': str(exc),
-                    'warning': warning_code,
-                    'warning_detail': warning_detail,
-                    'venta_id': venta.id,
-                    'venta': VentaDetailSerializer(venta).data,
-                    'factura_electronica': (
-                        FacturaElectronicaSerializer(factura_error).data
-                        if factura_error
-                        else None
-                    ),
-                    'numero_factura': factura_error.number if factura_error else None,
-                    'number': factura_error.number if factura_error else None,
-                    'estado_local': venta.estado,
-                    'estado_venta': venta.estado,
-                    'estado_electronico': estado_electronico,
-                    'status': (
-                        estado_electronico
-                        if isinstance(exc, (DataError, FactusApiVersionUnavailableError))
-                        else (factura_error.estado_electronico if factura_error else estado_electronico)
-                    ),
-                    'resultado_electronico': _electronic_outcome(estado_electronico),
-                    'cufe': factura_error.cufe if factura_error else '',
-                    'uuid': factura_error.uuid if factura_error else '',
-                    'reference_code': factura_error.reference_code if factura_error else '',
-                    'pdf_disponible': bool(getattr(factura_error, 'pdf_local_path', '')) if factura_error else False,
-                    'xml_disponible': bool(getattr(factura_error, 'xml_local_path', '')) if factura_error else False,
-                    'correo_enviado': bool(getattr(factura_error, 'correo_enviado', False)) if factura_error else False,
-                    'warnings': [{'component': 'facturacion_electronica', 'message': str(exc)}],
-                    'pos_ticket': build_pos_ticket_payload(venta, factura_error) if factura_error else None,
-                    'factus_sent': False,
-                },
-                status=http_status,
+            data = build_facturar_response_light(
+                venta=venta,
+                factura=factura_error,
+                warnings=[{'component': 'facturacion_electronica', 'message': str(exc)}],
+                message=str(exc),
+                ok=False,
+                factus_sent=False,
             )
+            data.update({'error_code': codigo_error, 'codigo_error': codigo_error, 'mensaje_error': str(exc), 'warning': warning_code, 'warning_detail': warning_detail})
+            return Response(data, status=http_status)
         except ValidationError:
             raise
         except Exception as exc:
@@ -342,9 +349,11 @@ class VentaViewSet(viewsets.ModelViewSet):
         is_pending = factura.estado_electronico == 'PENDIENTE_REINTENTO'
         is_blocking_pending = factura.codigo_error == 'FACTUS_PENDING_DIAN_BLOCKING'
         resultado_electronico = _electronic_outcome(factura.estado_electronico)
-        data = {
-            'ok': True,
-            'message': (
+        data = build_facturar_response_light(
+            venta=venta,
+            factura=factura,
+            warnings=warnings,
+            message=(
                 'Existe una factura pendiente de validación en Factus/DIAN. Sincronice o espere antes de emitir una nueva factura electrónica.'
                 if is_blocking_pending
                 else (
@@ -353,37 +362,11 @@ class VentaViewSet(viewsets.ModelViewSet):
                     else 'Factura electrónica generada correctamente'
                 )
             ),
-            'venta_id': venta.id,
-            'venta': VentaDetailSerializer(venta).data,
-            'factura_electronica': FacturaElectronicaSerializer(factura).data,
-            'factura_lista': build_factura_ready_payload(venta, factura),
-            'numero_factura': factura.number,
-            'number': factura.number,
-            'estado_local': venta.estado,
-            'estado_venta': venta.estado,
-            'estado_electronico': estado_electronico_ui(factura),
-            'status': factura.estado_electronico,
-            'resultado_electronico': resultado_electronico,
-            'cufe': factura.cufe,
-            'uuid': factura.uuid,
-            'reference_code': factura.reference_code,
-            'pos_ticket': build_pos_ticket_payload(venta, factura),
-            'factus_sent': False if is_blocking_pending else True,
-            'pdf_url': factura.pdf_url,
-            'xml_url': factura.xml_url,
-            'xml_disponible': bool(factura.xml_local_path),
-            'pdf_disponible': bool(factura.pdf_local_path),
-            'pdf_subido_factus': factura.pdf_uploaded_to_factus,
-            'correo_enviado': factura.correo_enviado,
-            'correo_error': factura.ultimo_error_correo,
-            'error_code': factura.codigo_error,
-            'warnings': warnings,
-            'factus_result': (
-                'PENDING_DIAN'
-                if is_pending
-                else 'SUCCESS'
-            ),
-        }
+            ok=True,
+            factus_sent=False if is_blocking_pending else True,
+        )
+        data.update({'status': factura.estado_electronico, 'resultado_electronico': resultado_electronico, 'factus_result': ('PENDING_DIAN' if is_pending else 'SUCCESS')})
+        logger.info('perf.facturar.response_build venta_id=%s elapsed_ms=%s', venta.id, round((time_perf.monotonic() - perf_endpoint_started_at) * 1000, 2))
         return Response(
             data,
             status=status.HTTP_202_ACCEPTED if is_pending else status.HTTP_201_CREATED,
@@ -873,7 +856,8 @@ class CajaViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        serializer = VentaDetailSerializer(venta)
+        is_pending = factura.estado_electronico == 'PENDIENTE_REINTENTO'
+        is_blocking_pending = factura.codigo_error == 'FACTUS_PENDING_DIAN_BLOCKING'
         logger.info(
             'caja.facturar.fin_ok venta_id=%s numero=%s estado_local=%s estado_electronico=%s',
             venta.id,
@@ -882,34 +866,16 @@ class CajaViewSet(viewsets.GenericViewSet):
             factura.estado_electronico,
         )
         resultado_electronico = _electronic_outcome(factura.estado_electronico)
-        return Response(
-            {
-                'ok': True,
-                'message': 'Factura electrónica emitida correctamente en Factus.',
-                'venta_id': venta.id,
-                'venta': serializer.data,
-                'factura_electronica': FacturaElectronicaSerializer(factura).data,
-                'factura_lista': build_factura_ready_payload(venta, factura),
-                'numero_factura': factura.number,
-                'estado_local': venta.estado,
-                'estado_venta': venta.estado,
-                'estado_electronico': estado_electronico_ui(factura),
-                'status': factura.estado_electronico,
-                'resultado_electronico': resultado_electronico,
-                'cufe': factura.cufe,
-                'uuid': factura.uuid,
-                'reference_code': factura.reference_code,
-                'send_email': factura.send_email_enabled,
-                'pos_ticket': build_pos_ticket_payload(venta, factura),
-                'factus_sent': False if is_blocking_pending else True,
-                'errores': [],
-                'warnings': warnings,
-                'xml_disponible': bool(factura.xml_local_path),
-                'pdf_disponible': bool(factura.pdf_local_path),
-                'email_content_available': bool(factura.email_zip_local_path or factura.email_subject),
-                'correo_enviado': factura.correo_enviado,
-            }
+        data = build_facturar_response_light(
+            venta=venta,
+            factura=factura,
+            warnings=warnings,
+            message='Factura electrónica emitida correctamente.' if not is_pending else 'Factura enviada a Factus. Pendiente de validación DIAN.',
+            ok=True,
+            factus_sent=False if is_blocking_pending else True,
         )
+        data.update({'status': factura.estado_electronico, 'resultado_electronico': resultado_electronico})
+        return Response(data)
 
 
 class SolicitudDescuentoViewSet(viewsets.ModelViewSet):
