@@ -832,8 +832,25 @@ class FactusClient:
     def get_bill_xml(self, number: str) -> dict[str, Any]:
         return self.get_invoice_xml_payload(number)
 
-    def list_invoices(self, *, filters: dict[str, Any] | None = None) -> dict[str, Any]:
-        return self.request('GET', self.bills_list_path, params=filters or {})
+    def list_invoices(self, **params: Any) -> dict[str, Any]:
+        mapping = {
+            'reference_code': 'filter[reference_code]',
+            'number': 'filter[number]',
+            'status': 'filter[status]',
+            'prefix': 'filter[prefix]',
+            'identification': 'filter[identification]',
+            'names': 'filter[names]',
+        }
+        query_params: dict[str, Any] = {}
+        for key, value in params.items():
+            if value in (None, ''):
+                continue
+            query_key = mapping.get(key, key)
+            query_params[query_key] = value
+        return self.request('GET', self.bills_list_path, params=query_params)
+
+    def get_invoice_by_reference_code(self, reference_code: str) -> dict[str, Any]:
+        return self.list_invoices(reference_code=reference_code)
 
     def get_invoice_email_content(self, number: str) -> dict[str, Any]:
         return self.request('GET', self.bill_email_content_path.format(number=number))

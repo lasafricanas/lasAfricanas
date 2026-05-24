@@ -31,11 +31,45 @@ def sync_existing_pending_invoice(
     triggered_by: Usuario | None,
 ) -> FacturaElectronica:
     """Intenta sincronizar una factura EN_PROCESO existente sin reenviar."""
-    if not factura.number:
-        return factura
     client = FactusClient()
+    number = str(factura.number or '').strip()
+    if not number and factura.reference_code:
+        try:
+            response_list = client.get_invoice_by_reference_code(str(factura.reference_code).strip())
+            extracted_from_list = extract_factus_data(response_list)
+            discovered_number = str(extracted_from_list.get('number') or '').strip()
+            if discovered_number:
+                factura.number = discovered_number
+                if not factura.cufe and extracted_from_list.get('cufe'):
+                    factura.cufe = extracted_from_list.get('cufe')
+                if not factura.uuid and extracted_from_list.get('uuid'):
+                    factura.uuid = extracted_from_list.get('uuid')
+                if extracted_from_list.get('status'):
+                    factura.status = extracted_from_list.get('status')
+                    factura.estado_electronico = extracted_from_list.get('status')
+                if extracted_from_list.get('pdf_url'):
+                    factura.pdf_url = extracted_from_list.get('pdf_url')
+                if extracted_from_list.get('xml_url'):
+                    factura.xml_url = extracted_from_list.get('xml_url')
+                factura.emitida_en_factus = bool(factura.number and factura.cufe)
+                factura.save(update_fields=['number', 'cufe', 'uuid', 'status', 'estado_electronico', 'pdf_url', 'xml_url', 'emitida_en_factus', 'updated_at'])
+                number = discovered_number
+        except (FactusAPIError, FactusAuthError):
+            logger.info(
+                'facturar_venta.pending_sync_list_no_disponible venta_id=%s reference_code=%s',
+                venta.id,
+                factura.reference_code,
+            )
+    if not number:
+        logger.info(
+            'facturar_venta.pending_without_number_skip_show factura_id=%s venta_id=%s reference_code=%s',
+            factura.id,
+            factura.venta_id,
+            factura.reference_code,
+        )
+        return factura
     try:
-        response = client.get_invoice(factura.number)
+        response = client.get_invoice(number)
     except (FactusAPIError, FactusAuthError):
         logger.info(
             'facturar_venta.pending_sync_no_disponible venta_id=%s numero=%s',
@@ -55,7 +89,7 @@ def sync_existing_pending_invoice(
     missing_after_show = [field for field in ['xml_url', 'pdf_url'] if not fields.get(field)]
     if missing_after_show:
         try:
-            response_download = client.get_invoice_downloads(factura.number)
+            response_download = client.get_invoice_downloads(number)
             fields = merge_factus_fields(fields, extract_factus_data(response_download))
             assert_emitted_document_matches_sale(
                 venta=venta,
@@ -89,7 +123,7 @@ def sync_existing_pending_invoice(
         locked.response_json = build_attempt_trace(
             factura=locked,
             payload={},
-            numero=locked.number or factura.number,
+            numero=locked.number or number,
             reference_code=locked.reference_code or factura.reference_code or '',
             triggered_by=triggered_by,
             status=locked.status,
@@ -112,7 +146,7 @@ def sync_existing_pending_invoice(
             locked.qr.save(qr_file.name, qr_file, save=False)
             locked.save(update_fields=['qr', 'updated_at'])
         try:
-            if locked.xml_url:
+            if locked.number and locked.xml_url:
                 download_xml(locked)
         except DescargaFacturaError:
             logger.warning(
@@ -122,7 +156,7 @@ def sync_existing_pending_invoice(
                 exc_info=True,
             )
         try:
-            if locked.pdf_url:
+            if locked.number and locked.pdf_url:
                 download_pdf(locked)
         except DescargaFacturaError:
             logger.warning(

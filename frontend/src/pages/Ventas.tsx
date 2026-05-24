@@ -133,7 +133,7 @@ const estadoElectronicoMensaje = (estado?: string, fallback?: string): string =>
     case 'ERROR_PERSISTENCIA':
       return 'La venta fue registrada, pero ocurrió un error técnico al guardar la respuesta electrónica. Puedes reintentar/sincronizar.';
     case 'PENDIENTE_REINTENTO':
-      return 'Factura en cola de reintento; pendiente confirmación final.';
+      return 'La factura está pendiente de validación en Factus/DIAN. Intente sincronizar nuevamente en unos minutos.';
     default:
       return 'Estado electrónico no confirmado.';
   }
@@ -502,8 +502,12 @@ export default function Ventas() {
       console.warn('Advertencias en facturación electrónica', payload);
     }
 
+    const isPendingDian =
+      String(response.estado_electronico || response.status || '').toUpperCase() === 'PENDIENTE_REINTENTO' &&
+      response.error_code === 'FACTUS_PENDING_DIAN_409';
+
     const hasError =
-      !response.ok ||
+      (!response.ok && !isPendingDian) ||
       (response.errores?.length ?? 0) > 0 ||
       response.error_code === 'ERROR_INTEGRACION' ||
       response.error_code === 'ERROR_PERSISTENCIA';
@@ -1222,16 +1226,21 @@ export default function Ventas() {
         });
         setDocumentoFormato('POS');
         setDocumentoPreview(buildDocumentoPreviewFromVenta(ventaFacturada, emision));
+        const pendingDian = String(emision.estado_electronico || emision.status || '').toUpperCase() === 'PENDIENTE_REINTENTO' && emision.error_code === 'FACTUS_PENDING_DIAN_409';
         setMensaje(
-          emision.factus_sent
-            ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
-            : emision.message || 'Factura local confirmada sin envío electrónico.'
+          pendingDian
+            ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni QR DIAN.'
+            : emision.factus_sent
+              ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
+              : emision.message || 'Factura local confirmada sin envío electrónico.'
         );
         showNotification({
-          type: emision.factus_sent ? 'success' : 'error',
-          message: emision.factus_sent
-            ? `Emitida en Factus. CUFE: ${emision.cufe || 'N/D'} Ref: ${emision.reference_code || 'N/D'}`
-            : emision.message || 'No se pudo confirmar emisión electrónica.',
+          type: pendingDian ? 'warning' : emision.factus_sent ? 'success' : 'error',
+          message: pendingDian
+            ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni QR DIAN.'
+            : emision.factus_sent
+              ? `Emitida en Factus. CUFE: ${emision.cufe || 'N/D'} Ref: ${emision.reference_code || 'N/D'}`
+              : emision.message || 'No se pudo confirmar emisión electrónica.',
           durationMs: 6000,
         });
         logResultadoFacturacion(emision);
