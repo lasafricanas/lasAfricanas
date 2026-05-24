@@ -217,6 +217,9 @@ class FactusClient:
         self.invoice_list_path = self.bills_list_path
         self.invoice_download_xml_path = self.bill_download_xml_path
         self.invoice_download_pdf_path = self.bill_download_pdf_path
+        self.validate_timeout_seconds = int(config('FACTUS_VALIDATE_TIMEOUT_SECONDS', default=10))
+        self.default_timeout_seconds = int(config('FACTUS_DEFAULT_TIMEOUT_SECONDS', default=45))
+        self.download_timeout_seconds = int(config('FACTUS_DOWNLOAD_TIMEOUT_SECONDS', default=45))
         self.invoice_events_path = self.bill_events_path
         self.invoice_tacit_acceptance_path = self.bill_tacit_acceptance_path
         self.invoice_delete_path = self.bill_delete_by_reference_path
@@ -372,11 +375,12 @@ class FactusClient:
         headers.setdefault('Accept', 'application/json')
 
         try:
-            response = requests.request(method=method, url=url, headers=headers, timeout=45, **kwargs)
+            timeout = kwargs.pop('timeout', self.default_timeout_seconds)
+            response = requests.request(method=method, url=url, headers=headers, timeout=timeout, **kwargs)
             if response.status_code == 401:
                 token = self.authenticate().access_token
                 headers['Authorization'] = f'Bearer {token}'
-                response = requests.request(method=method, url=url, headers=headers, timeout=45, **kwargs)
+                response = requests.request(method=method, url=url, headers=headers, timeout=timeout, **kwargs)
             response.raise_for_status()
             return response.json()
         except requests.HTTPError as exc:
@@ -485,7 +489,7 @@ class FactusClient:
     def create_and_validate_invoice(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not payload.get('items'):
             raise FactusValidationError('La factura no contiene ítems para enviar a Factus.')
-        return self.request('POST', self.invoice_path, json=payload)
+        return self.request('POST', self.invoice_path, json=payload, timeout=self.validate_timeout_seconds)
 
     def send_invoice(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Alias legacy: usar create_and_validate_invoice."""
