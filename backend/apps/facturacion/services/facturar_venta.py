@@ -396,10 +396,6 @@ def _sync_existing_pending_invoice(
             locked.number,
             locked.estado_electronico,
         )
-        if locked.estado_electronico == 'ACEPTADA' and locked.cufe and locked.number and not locked.qr:
-            qr_file = generate_qr_dian(locked.number, locked.cufe)
-            locked.qr.save(qr_file.name, qr_file, save=False)
-            locked.save(update_fields=['qr', 'updated_at'])
         return locked
 
 

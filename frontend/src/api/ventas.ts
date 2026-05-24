@@ -128,6 +128,7 @@ export interface Venta {
     observaciones?: string;
     bill_errors?: string[];
     public_url?: string;
+    qr_data?: string;
     factus_public_url?: string;
     qr_factus?: string;
     qr_image?: string;
@@ -157,11 +158,13 @@ export interface FacturaElectronicaResultado {
   status: string;
   estado_electronico?: string;
   estado_local?: string;
+  estado_venta?: string;
   acciones_sugeridas?: string[];
   observaciones_json?: unknown[];
   xml_url: string;
   pdf_url: string;
   public_url?: string;
+  qr_data?: string;
   factus_public_url?: string;
   response_json: Record<string, unknown>;
 }
@@ -235,6 +238,7 @@ export interface PosTicketData {
   cufe?: string;
   uuid?: string;
   qr_url?: string;
+  qr_data?: string;
   qr_image?: string;
   factus_qr?: string;
   xml_url?: string;
@@ -250,9 +254,11 @@ export interface FacturarCajaResponse {
   numero_factura: string;
   number?: string;
   estado_local?: string;
+  estado_venta?: string;
   estado_electronico?: string;
   status: string;
   cufe?: string;
+  qr_data?: string;
   uuid?: string;
   reference_code?: string;
   send_email?: boolean;
@@ -302,6 +308,7 @@ export interface VentaListItem {
     observaciones?: string;
     bill_errors?: string[];
     public_url?: string;
+    qr_data?: string;
     factus_public_url?: string;
     qr_factus?: string;
     qr_image?: string;
