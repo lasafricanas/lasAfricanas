@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from django.db import DataError, transaction
@@ -11,13 +12,10 @@ from django.utils import timezone
 from apps.facturacion.exceptions import FacturaDuplicadaError, FacturaPersistenciaError
 from apps.facturacion.models import FacturaElectronica, get_blocking_pending_factus_invoice
 from apps.facturacion.services.document_fetcher import sync_existing_pending_invoice
-from apps.facturacion.services.download_invoice_files import download_pdf, download_xml
 from apps.facturacion.services.electronic_state_machine import (
     extract_bill_errors as _extract_bill_errors,
     map_factus_status,
 )
-from apps.facturacion.services.exceptions import DescargaFacturaError
-from apps.facturacion.services.factura_assets_service import sync_invoice_assets
 from apps.facturacion.services.factus_client import (
     FactusAPIError,
     FactusAuthError,
@@ -53,10 +51,6 @@ from apps.facturacion.services.totals import (
     sync_sale_totals_before_emit,
 )
 from apps.facturacion.services.result_types import FacturacionContext
-from apps.facturacion.services.upload_custom_pdf_to_factus import (
-    send_invoice_email_via_factus,
-    upload_custom_pdf_to_factus,
-)
 from apps.facturacion.services.validators import (
     has_definitive_electronic_identifiers,
     number_matches_active_range,
@@ -407,26 +401,6 @@ def _sync_existing_pending_invoice(
             qr_file = generate_qr_dian(locked.number, locked.cufe)
             locked.qr.save(qr_file.name, qr_file, save=False)
             locked.save(update_fields=['qr', 'updated_at'])
-        try:
-            if locked.xml_url:
-                download_xml(locked)
-        except DescargaFacturaError:
-            logger.warning(
-                'facturar_venta.pending_sync_xml_descarga_error venta_id=%s factura=%s',
-                venta.id,
-                locked.number,
-                exc_info=True,
-            )
-        try:
-            if locked.pdf_url:
-                download_pdf(locked)
-        except DescargaFacturaError:
-            logger.warning(
-                'facturar_venta.pending_sync_pdf_descarga_error venta_id=%s factura=%s',
-                venta.id,
-                locked.number,
-                exc_info=True,
-            )
         return locked
 
 
@@ -614,26 +588,6 @@ def facturar_venta(
                 factura_existente.uuid,
                 factura_existente.cufe,
             )
-            try:
-                if not factura_existente.xml_local_path:
-                    download_xml(factura_existente)
-            except DescargaFacturaError:
-                logger.warning(
-                    'facturar_venta.reutiliza_aceptada_xml_descarga_error venta_id=%s factura=%s',
-                    venta.id,
-                    factura_existente.number,
-                    exc_info=True,
-                )
-            try:
-                if not factura_existente.pdf_local_path:
-                    download_pdf(factura_existente)
-            except DescargaFacturaError:
-                logger.warning(
-                    'facturar_venta.reutiliza_aceptada_pdf_descarga_error venta_id=%s factura=%s',
-                    venta.id,
-                    factura_existente.number,
-                    exc_info=True,
-                )
             return factura_existente
         if (
             factura_existente
@@ -888,7 +842,8 @@ def facturar_venta(
 
     response_show_json: dict[str, Any] | None = None
     response_download_json: dict[str, Any] | None = None
-    missing_before = [field for field in ['uuid', 'xml_url', 'pdf_url'] if not fields.get(field)]
+    missing_before = [field for field in ['number', 'cufe', 'status'] if not fields.get(field)]
+    perf_get_invoice_started_at = time.monotonic()
     if missing_before or pending_conciliation_error is not None:
         logger.info(
             'facturar_venta.factus_complemento_inicio venta_id=%s numero=%s faltantes=%s',
@@ -898,6 +853,12 @@ def facturar_venta(
         )
         try:
             response_show_json = client.get_invoice(fields['number'])
+            logger.info(
+                'perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s',
+                ctx.venta.id,
+                'factus_get_invoice_fallback',
+                round((time.monotonic() - perf_get_invoice_started_at) * 1000, 2),
+            )
         except (FactusAPIError, FactusAuthError) as exc:
             persist_remote_error(
                 factura=ctx.factura,
@@ -943,56 +904,6 @@ def facturar_venta(
             raise
         if not bill_errors:
             bill_errors = _extract_bill_errors(response_show_json)
-        missing_after_show = [field for field in ['uuid', 'xml_url', 'pdf_url'] if not fields.get(field)]
-        if missing_after_show:
-            try:
-                response_download_json = client.get_invoice_downloads(fields['number'])
-                logger.info(
-                    'facturar_venta.factus_download_response venta_id=%s numero=%s keys=%s',
-                    ctx.venta.id,
-                    fields['number'],
-                    sorted(response_download_json.keys()),
-                )
-                fields = merge_factus_fields(fields, extract_factus_data(response_download_json))
-                try:
-                    assert_emitted_document_matches_sale(
-                        venta=ctx.venta,
-                        fields=fields,
-                        expected_number=ctx.numero if ctx.should_lock_expected_number else '',
-                        expected_reference_code=ctx.reference_code,
-                    )
-                    assert_document_conciliation(
-                        venta=ctx.venta,
-                        request_payload=ctx.payload,
-                        response_payload=response_download_json,
-                        logger_context=fields,
-                    )
-                except FactusValidationError as exc:
-                    persist_local_validation_error(
-                        factura=ctx.factura,
-                        payload=ctx.payload,
-                        numero=ctx.numero,
-                        reference_code=ctx.reference_code,
-                        triggered_by=ctx.triggered_by,
-                        error=exc,
-                        response=response_json,
-                        response_show=response_show_json,
-                        response_download=response_download_json,
-                    )
-                    raise
-                if not bill_errors:
-                    bill_errors = _extract_bill_errors(response_download_json)
-            except (FactusAPIError, FactusAuthError) as exc:
-                persist_remote_error(
-                    factura=ctx.factura,
-                    payload=ctx.payload,
-                    numero=ctx.numero,
-                    reference_code=ctx.reference_code,
-                    triggered_by=ctx.triggered_by,
-                    stage='get_invoice_downloads',
-                    error=exc,
-                )
-                raise
     elif pending_conciliation_error is not None:
         persist_local_validation_error(
             factura=ctx.factura,
@@ -1008,11 +919,11 @@ def facturar_venta(
     if not fields.get('uuid'):
         fields['uuid'] = fields.get('cufe') or fields.get('reference_code') or fields['number']
     if not fields.get('xml_url'):
-        fields['xml_url'] = f'{client.base_url}{client.bill_download_xml_path.format(number=fields["number"])}'
+        fields['xml_url'] = ''
     if not fields.get('pdf_url'):
-        fields['pdf_url'] = f'{client.base_url}{client.bill_download_pdf_path.format(number=fields["number"])}'
+        fields['pdf_url'] = ''
 
-    required_fields = ['cufe', 'number', 'uuid', 'xml_url', 'pdf_url']
+    required_fields = ['cufe', 'number', 'uuid']
     missing_fields = [field for field in required_fields if not fields[field]]
     if missing_fields:
         factura.estado_electronico = 'ERROR_PERSISTENCIA'
@@ -1166,22 +1077,7 @@ def facturar_venta(
     ctx.factura.refresh_from_db()
     ctx.factura.send_email_enabled = bool(ctx.payload.get('send_email', True))
     ctx.factura.save(update_fields=['send_email_enabled', 'updated_at'])
-    number_persisted = _hydrate_factura_number_from_payload(ctx.factura, response_json)
-    if not number_persisted:
-        logger.warning(
-            'facturar_venta.assets_sync_skip_missing_number venta_id=%s factura_id=%s',
-            ctx.venta.id,
-            ctx.factura.pk,
-        )
-        return ctx.factura
-    try:
-        sync_invoice_assets(
-            ctx.factura,
-            include_email_content=not ctx.factura.send_email_enabled,
-            fallback_response_payload=response_json,
-        )
-    except DescargaFacturaError:
-        logger.warning('facturar_venta.assets_sync_error venta_id=%s factura=%s', ctx.venta.id, ctx.factura.number, exc_info=True)
+    _hydrate_factura_number_from_payload(ctx.factura, response_json)
     logger.info(
         'facturar_venta.emitida_ok venta_id=%s factura_id=%s numero=%s estado=%s',
         ctx.venta.id,
@@ -1189,7 +1085,5 @@ def facturar_venta(
         ctx.factura.number,
         ctx.factura.estado_electronico,
     )
-    upload_custom_pdf_to_factus(ctx.factura, fallback_response_payload=response_json)
-    send_invoice_email_via_factus(ctx.factura)
     logger.info('facturar_venta.fin_ok venta_id=%s factura=%s', ctx.venta.id, ctx.factura.number)
     return ctx.factura

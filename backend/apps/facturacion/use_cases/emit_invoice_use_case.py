@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
+import time
 from typing import Any
 
 from django.db import transaction
@@ -11,6 +13,7 @@ from apps.usuarios.models import Usuario
 from apps.ventas.models import Venta
 from apps.ventas.services import cerrar_venta_local, validar_para_facturar_en_caja
 
+logger = logging.getLogger(__name__)
 
 @dataclass
 class EmitInvoiceResult:
@@ -32,6 +35,7 @@ def emit_invoice_use_case(
     Centraliza: precondiciones, cierre local, emisión electrónica y retorno
     estructurado para que las views solo compongan HTTP.
     """
+    started_at = time.monotonic()
     with transaction.atomic():
         venta = (
             Venta.objects.select_for_update()
@@ -49,8 +53,20 @@ def emit_invoice_use_case(
 
         if venta.estado not in {'COBRADA', 'FACTURADA'}:
             cerrar_venta_local(venta, triggered_by)
+        logger.info(
+            'perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s',
+            venta.id,
+            'cierre_local_inventario',
+            round((time.monotonic() - started_at) * 1000, 2),
+        )
 
     flow_result = emitir_factura_completa(venta.id, triggered_by=triggered_by)
+    logger.info(
+        'perf.facturar.stage venta_id=%s stage=%s elapsed_ms=%s',
+        venta.id,
+        'factus_validate_persist',
+        round((time.monotonic() - started_at) * 1000, 2),
+    )
     venta.refresh_from_db()
 
     return EmitInvoiceResult(
