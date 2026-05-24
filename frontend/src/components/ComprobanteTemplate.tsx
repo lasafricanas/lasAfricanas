@@ -15,9 +15,11 @@ export type DocumentoDetalle = {
 
 type DocumentoTipo = 'FACTURA' | 'REMISION' | 'COTIZACION';
 export type DocumentoFormato = 'POS' | 'CARTA';
+export type PosPaperWidthMm = 75 | 80;
 
 type DocumentoTemplateProps = {
   formato?: DocumentoFormato;
+  posPaperWidthMm?: PosPaperWidthMm;
   tipo: DocumentoTipo;
   numero: string;
   fecha: string;
@@ -108,6 +110,7 @@ const POLITICAS_CAMBIOS_GARANTIAS =
 
 export default function ComprobanteTemplate({
   formato = 'POS',
+  posPaperWidthMm = 80,
   tipo,
   numero,
   fecha,
@@ -146,7 +149,9 @@ export default function ComprobanteTemplate({
   const isPendingDian =
     emissionNormalized.includes('PENDIENTE') || emissionNormalized.includes('REINTENTO');
   const qrValue = qrData || qrUrl;
-  const posQrSize = 58;
+  const isCompactPos = posPaperWidthMm === 75;
+  const posQrSize = isCompactPos ? 88 : 96;
+  const cartaQrSize = 120;
   const isAceptadaDian =
     emissionNormalized.includes('ACEPTADA') || Boolean(cufe) || Boolean(qrImageUrl || qrValue);
   const detallesMostrar =
@@ -207,11 +212,11 @@ export default function ComprobanteTemplate({
             <p className="text-[10px] uppercase tracking-wider text-slate-500">{tituloDocumento}</p>
             <p className="text-xl font-bold leading-tight">{numero}</p>
             {qrImageUrl ? (
-              <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto mt-2 h-24 w-24 border border-slate-300 bg-white p-1" />
-) : qrValue ? (
+              <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto mt-2 h-[120px] w-[120px] border border-slate-300 bg-white p-1" />
+            ) : qrValue ? (
               <div className="mx-auto mt-2 text-center">
                 <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <QRCodeSVG value={qrValue} size={110} level="M" includeMargin={false} />
+                <QRCodeSVG className="mx-auto block" value={qrValue} size={cartaQrSize} level="M" includeMargin={false} />
                 <p className="mt-1 text-[9px] text-slate-600">Verifique en DIAN</p>
               </div>
             ) : null}
@@ -309,9 +314,12 @@ export default function ComprobanteTemplate({
   }
 
   return (
-    <div className="receipt-pos relative mx-auto w-full max-w-[82mm] overflow-hidden border border-slate-300 bg-white px-1.5 py-2 font-sans text-[10px] text-slate-900">
+    <div
+      className="receipt-pos relative mx-auto w-full overflow-hidden border border-slate-300 bg-white px-1.5 py-2 font-sans text-[10px] text-slate-900"
+      style={{ maxWidth: `${posPaperWidthMm + 2}mm` }}
+    >
       {cufe ? (
-        <aside className="cufe-vertical absolute bottom-4 left-[3px] top-[120px] overflow-hidden text-[6px] leading-none text-slate-800 [transform:rotate(180deg)] [writing-mode:vertical-rl]">
+        <aside className="cufe-vertical absolute left-[4px] top-1/2 max-h-[78%] overflow-hidden whitespace-nowrap text-center text-[6px] leading-none text-slate-800 [transform:translateY(-50%)_rotate(180deg)] [writing-mode:vertical-rl]">
           CUFE: {cufe}
         </aside>
       ) : null}
@@ -412,22 +420,23 @@ export default function ComprobanteTemplate({
             ))}
           </div>
 
-          <div className="mt-2 pt-2 text-[8px] text-slate-600">
-            {notas ? <p className="break-words">{notas}</p> : null}
-          </div>
-
-          <div className="qr-dian-pos mt-2 text-center">
+          <div className="qr-dian-pos mx-auto my-[8px] flex w-full flex-col items-center justify-center text-center">
             {qrImageUrl ? (
-              <div className="space-y-0.5">
-                <p className="qr-title text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto h-[58px] w-[58px] object-contain" />
-                <p className="qr-caption text-[6px] text-slate-600">Verifique en DIAN</p>
+              <div className="flex w-full flex-col items-center justify-center text-center">
+                <p className="qr-title mb-[3px] text-center text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <img
+                  src={qrImageUrl}
+                  alt="QR factura electrónica"
+                  className="mx-auto block object-contain"
+                  style={{ width: `${posQrSize}px`, height: `${posQrSize}px` }}
+                />
+                <p className="qr-caption mt-[3px] text-center text-[6px] text-slate-600">Verifique en DIAN</p>
               </div>
             ) : qrValue ? (
-              <div className="space-y-0.5">
-                <p className="qr-title text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <QRCodeSVG value={qrValue} size={posQrSize} level="M" includeMargin={false} />
-                <p className="qr-caption text-[6px] text-slate-600">Verifique en DIAN</p>
+              <div className="flex w-full flex-col items-center justify-center text-center">
+                <p className="qr-title mb-[3px] text-center text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <QRCodeSVG className="mx-auto block" value={qrValue} size={posQrSize} level="M" includeMargin={false} />
+                <p className="qr-caption mt-[3px] text-center text-[6px] text-slate-600">Verifique en DIAN</p>
               </div>
             ) : isPendingDian ? (
               <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[8px] text-amber-800">
@@ -440,6 +449,10 @@ export default function ComprobanteTemplate({
                   : 'QR DIAN disponible cuando Factus/DIAN acepte el documento.'}
               </div>
             )}
+          </div>
+
+          <div className="mt-2 pt-2 text-[8px] text-slate-600">
+            {notas ? <p className="break-words">{notas}</p> : null}
           </div>
           <p className="mt-2 px-1 text-center text-[8px] leading-relaxed text-slate-700">
             {POLITICAS_CAMBIOS_GARANTIAS}

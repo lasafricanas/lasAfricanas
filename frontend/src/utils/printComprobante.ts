@@ -167,9 +167,9 @@ const buildComprobanteDocument = async ({
   representacionGrafica,
 }: PrintComprobanteParams) => {
   const qrValue = qrData || qrUrl;
-  const posQrSize = posPaperWidthMm === POS_PAPER_WIDTH_MM_COMPACT ? 52 : 58;
-  const cartaQrSize = 112;
-  const qrImageResolved = qrImageUrl || (qrValue ? await QRCode.toDataURL(qrValue, { width: formato === 'POS' ? posQrSize * 4 : cartaQrSize * 3, margin: 1 }) : undefined);
+  const posQrSize = posPaperWidthMm === POS_PAPER_WIDTH_MM_COMPACT ? 88 : 96;
+  const cartaQrSize = 120;
+  const qrImageResolved = qrImageUrl || (qrValue ? await QRCode.toDataURL(qrValue, { width: formato === 'POS' ? posQrSize : cartaQrSize, margin: 1 }) : undefined);
   const infoEmpresa = getEmpresaInfo(empresa);
   const fechaFormateada = formatFechaHora(fecha);
   const fechaDocumento = formatFechaDocumento(fecha);
@@ -225,7 +225,7 @@ const buildComprobanteDocument = async ({
       .print-root { width: var(--ticket-width); min-width: var(--ticket-width); max-width: var(--ticket-width); margin: 0; padding: 0; }
       .ticket { width: var(--ticket-width); margin: 0; padding: 6px 5px; border: 0; }
       .ticket { position: relative; }
-      .cufe-vertical { position: absolute; left: 3px; top: 120px; bottom: 16px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 6px; line-height: 1; word-break: break-all; color: #1f2937; max-height: calc(100% - 140px); overflow: hidden; }
+      .cufe-vertical { position: absolute; left: 4px; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; font-size: 6px; line-height: 1; max-height: 78%; overflow: hidden; white-space: nowrap; color: #1f2937; text-align: center; }
       .main { min-width: 0; padding-left: 14px; }
       .center { text-align: center; }
       .line { border-top: 1px solid #e2e8f0; margin: 6px 0; }
@@ -234,10 +234,10 @@ const buildComprobanteDocument = async ({
       .row .value { text-align: right; font-weight: 700; }
       .break { overflow-wrap: anywhere; word-break: break-word; }
       .total-row { font-size: 11px; font-weight: 700; margin-top: 3px; }
-      .qr { margin: 6px auto 4px; text-align: center; }
-      .qr-title { font-size: 7px; font-weight: 700; margin-bottom: 2px; }
-      .qr-caption { font-size: 6px; margin-top: 2px; color: #475569; }
-      .qr img { width: ${posQrSize}px; height: ${posQrSize}px; object-fit: contain; display: block; margin: 0 auto; }
+      .qr-dian-pos { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 8px auto 6px; text-align: center; }
+      .qr-title { font-size: 7px; font-weight: 700; margin-bottom: 3px; text-align: center; }
+      .qr-caption { font-size: 6px; margin-top: 3px; color: #475569; text-align: center; }
+      .qr-image { width: ${posQrSize}px; height: ${posQrSize}px; object-fit: contain; display: block; margin: 0 auto; }
       .placeholder { border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; font-size: 8px; color: #64748b; }
       .logo { display: block; margin: 0 auto 4px; height: 42px; max-width: 52mm; object-fit: contain; border-radius: 5px; }
       .resolution { margin-top: 4px; padding: 2px 0; text-align: center; }
@@ -275,7 +275,7 @@ const buildComprobanteDocument = async ({
       .logo { display: block; margin-bottom: 2mm; height: 14mm; max-width: 80mm; object-fit: contain; object-position: left; }
       .muted { color: #64748b; font-size: 10px; }
       .break { overflow-wrap: anywhere; word-break: break-word; }
-      .qr img { margin-top: 2mm; width: 30mm; height: 30mm; border: 1px solid #e2e8f0; padding: 1mm; }
+      .qr img { margin-top: 2mm; width: ${cartaQrSize}px; height: ${cartaQrSize}px; border: 1px solid #e2e8f0; padding: 1mm; }
       .grid { margin-top: 4mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
       .box { border: 1px solid #e2e8f0; padding: 3mm; break-inside: avoid; }
       .table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
@@ -344,8 +344,8 @@ const buildComprobanteDocument = async ({
                 </div>
                 ${resumenIvaArray.map((item) => `<div class="iva-grid" style="margin-top:2px;"><span>${item.porcentaje}%</span><span class="right">${currencyFormatter.format(item.total)}</span><span class="right">${currencyFormatter.format(item.base)}</span><span class="right">${currencyFormatter.format(item.iva)}</span></div>`).join('')}
               </div>
-              <div class="qr">
-                ${qrImageDataUrl ? `<div class="qr-title">QR DIAN</div><img src="${qrImageDataUrl}" alt="QR DIAN"/><div class="qr-caption">Verifique en DIAN</div>` : '<div class="placeholder">QR DIAN no disponible en esta emisión.</div>'}
+              <div class="qr-dian-pos">
+                ${qrImageDataUrl ? `<div class="qr-title">QR DIAN</div><img class="qr-image" src="${qrImageDataUrl}" alt="QR DIAN"/><div class="qr-caption">Verifique en DIAN</div>` : '<div class="placeholder">QR DIAN no disponible en esta emisión.</div>'}
               </div>
               ${notas ? `<div class="muted break" style="margin-top:4px;">${notas}</div>` : ''}
               <div class="policies">${POLITICAS_CAMBIOS_GARANTIAS}</div>

@@ -2033,6 +2033,7 @@ export default function Ventas() {
               <div className="max-h-[70vh] overflow-auto rounded border border-slate-200 bg-slate-50 p-4">
                 <ComprobanteTemplate
                   formato={documentoFormato}
+                  posPaperWidthMm={documentoPosPaperWidthMm}
                   tipo={documentoPreview.tipo}
                   numero={documentoPreview.numero}
                   fecha={documentoPreview.fecha}
