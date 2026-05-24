@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react';
 import type { ConfiguracionEmpresa } from '../types';
 
 export type DocumentoDetalle = {
@@ -39,6 +40,7 @@ type DocumentoTemplateProps = {
   resolucionLineas?: string[];
   empresa?: ConfiguracionEmpresa | null;
   cufe?: string;
+  qrData?: string;
   qrUrl?: string;
   qrImageUrl?: string;
   referenceCode?: string;
@@ -128,6 +130,7 @@ export default function ComprobanteTemplate({
   resolucionLineas = [],
   empresa,
   cufe,
+  qrData,
   qrUrl,
   qrImageUrl,
   representacionGrafica,
@@ -142,8 +145,9 @@ export default function ComprobanteTemplate({
   const emissionNormalized = (emissionStatusLabel || '').toUpperCase();
   const isPendingDian =
     emissionNormalized.includes('PENDIENTE') || emissionNormalized.includes('REINTENTO');
+  const qrValue = qrData || qrUrl;
   const isAceptadaDian =
-    emissionNormalized.includes('ACEPTADA') || Boolean(cufe) || Boolean(qrImageUrl || qrUrl);
+    emissionNormalized.includes('ACEPTADA') || Boolean(cufe) || Boolean(qrImageUrl || qrValue);
   const detallesMostrar =
     detalles.length > 0
       ? detalles
@@ -203,8 +207,8 @@ export default function ComprobanteTemplate({
             <p className="text-xl font-bold leading-tight">{numero}</p>
             {qrImageUrl ? (
               <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto mt-2 h-24 w-24 border border-slate-300 bg-white p-1" />
-            ) : qrUrl ? (
-              <p className="break-all text-[10px] text-slate-600">{qrUrl}</p>
+            ) : qrValue ? (
+              <p className="break-all text-[10px] text-slate-600">{qrData}</p>
             ) : null}
           </div>
         </header>
@@ -286,7 +290,7 @@ export default function ComprobanteTemplate({
             </p>
           ) : null}
           {representacionGrafica ? <p className="mt-1">{representacionGrafica}</p> : null}
-          {qrUrl ? <p className="mt-1 break-all text-center">Verificación DIAN: {qrUrl}</p> : null}
+          {qrValue ? <p className="mt-1 text-center text-[9px]">Escanee para verificar en DIAN.</p> : null}
           {resolutionRows.length > 0 ? (
             <div className="mt-2 border-t border-slate-300 pt-2 text-center">
               {resolutionRows.map((line, index) => (
@@ -303,11 +307,7 @@ export default function ComprobanteTemplate({
     <div className="mx-auto w-full max-w-[82mm] border border-slate-300 bg-white px-1.5 py-2 font-sans text-[10px] text-slate-900">
       <div className={`flex items-stretch ${cufe ? 'gap-1' : ''}`}>
         {cufe ? (
-          <aside className="flex w-[12px] shrink-0 items-center justify-center">
-            <p className="max-h-[calc(100%-6px)] overflow-hidden whitespace-normal break-all text-[7px] font-semibold leading-tight tracking-[0.08em] text-slate-600 [writing-mode:vertical-rl] [text-orientation:mixed] [transform:rotate(180deg)]">
-              CUFE · {cufe}
-            </p>
-          </aside>
+          <aside className="flex w-[22px] shrink-0 items-center justify-center"><p className="text-[7px] font-semibold text-slate-600">CUFE</p></aside>
         ) : null}
         {cufe ? <span className="w-px self-stretch bg-slate-300" aria-hidden="true" /> : null}
         <div className="min-w-0 flex-1">
@@ -413,8 +413,12 @@ export default function ComprobanteTemplate({
           <div className="mt-1 text-center">
             {qrImageUrl ? (
               <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto h-24 w-24 object-contain" />
-            ) : qrUrl ? (
-              <p className="break-all text-[8px]">Verificación: {qrUrl}</p>
+            ) : qrValue ? (
+              <div className="space-y-1">
+                <p className="text-[8px] font-semibold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <QRCodeSVG value={qrValue} size={96} level="M" includeMargin />
+                <p className="text-[8px] text-slate-600">Escanee para verificar en DIAN</p>
+              </div>
             ) : isPendingDian ? (
               <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[8px] text-amber-800">
                 Documento pendiente de validación DIAN. No contiene CUFE definitivo.

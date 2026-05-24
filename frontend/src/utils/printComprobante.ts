@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import type { ConfiguracionEmpresa } from '../types';
 
 export type DocumentoDetalle = {
@@ -71,6 +72,7 @@ type PrintComprobanteParams = {
   resolucion?: string;
   empresa?: ConfiguracionEmpresa | null;
   cufe?: string;
+  qrData?: string;
   qrUrl?: string;
   qrImageUrl?: string;
   referenceCode?: string;
@@ -135,7 +137,7 @@ const getEstadoVisual = (estado?: string) => {
 const POLITICAS_CAMBIOS_GARANTIAS =
   'Para trámites de cambios y garantías, indispensable presentar la factura electrónica de venta. Tiene hasta 5 días para realizar el trámite. Las partes eléctricas NO tienen devolución. Los productos deben estar en perfecto estado y empaque original.';
 
-const buildComprobanteDocument = ({
+const buildComprobanteDocument = async ({
   formato = 'POS',
   posPaperWidthMm = POS_PAPER_WIDTH_MM,
   tipo,
@@ -159,10 +161,13 @@ const buildComprobanteDocument = ({
   resolucion,
   empresa,
   cufe,
+  qrData,
   qrUrl,
   qrImageUrl,
   representacionGrafica,
 }: PrintComprobanteParams) => {
+  const qrValue = qrData || qrUrl;
+  const qrImageResolved = qrImageUrl || (qrValue ? await QRCode.toDataURL(qrValue, { width: 220, margin: 1 }) : undefined);
   const infoEmpresa = getEmpresaInfo(empresa);
   const fechaFormateada = formatFechaHora(fecha);
   const fechaDocumento = formatFechaDocumento(fecha);
@@ -287,13 +292,15 @@ const buildComprobanteDocument = ({
       }
     `;
 
+  const qrImageDataUrl = qrImageResolved;
+
   const html =
     formato === 'POS'
       ? `
       <div class="print-root">
         <div class="ticket">
           <div class="content">
-            ${cufe ? `<div class="cufe-side"><div class="cufe-vertical">CUFE · ${cufe}</div></div><div class="cufe-divider" aria-hidden="true"></div>` : ''}
+            ${cufe ? `<div class="cufe-side"><div class="muted">CUFE</div></div><div class="cufe-divider" aria-hidden="true"></div>` : ''}
             <div class="main">
               <div class="center">
                 <img src="${getLogoEmpresa(empresa)}" alt="Logo empresa" class="logo"/>
@@ -336,7 +343,7 @@ const buildComprobanteDocument = ({
                 ${resumenIvaArray.map((item) => `<div class="iva-grid" style="margin-top:2px;"><span>${item.porcentaje}%</span><span class="right">${currencyFormatter.format(item.total)}</span><span class="right">${currencyFormatter.format(item.base)}</span><span class="right">${currencyFormatter.format(item.iva)}</span></div>`).join('')}
               </div>
               <div class="qr">
-                ${qrImageUrl ? `<img src="${qrImageUrl}" alt="QR factura electrónica"/>` : qrUrl ? `<div class="muted break">Verificación: ${qrUrl}</div>` : '<div class="placeholder">Espacio reservado para QR DIAN</div>'}
+                ${qrImageDataUrl ? `<img src="${qrImageDataUrl}" alt="QR DIAN"/>` : '<div class="placeholder">QR DIAN no disponible en esta emisión.</div>'}
               </div>
               ${notas ? `<div class="muted break" style="margin-top:4px;">${notas}</div>` : ''}
               <div class="policies">${POLITICAS_CAMBIOS_GARANTIAS}</div>
@@ -360,7 +367,7 @@ const buildComprobanteDocument = ({
           <div class="doc">
             <p class="muted">${tituloDocumento}</p>
             <p class="doc-number">${numero}</p>
-            ${qrImageUrl ? `<div class="qr"><img src="${qrImageUrl}" alt="QR factura electrónica"/></div>` : qrUrl ? `<p class="muted break">${qrUrl}</p>` : ''}
+            ${qrImageDataUrl ? `<div class="qr"><img src="${qrImageDataUrl}" alt="QR DIAN"/></div>` : ''}
           </div>
         </div>
         ${resolucion ? `<p class="muted" style="margin-top:3mm;">${resolucion}</p>` : ''}
@@ -402,7 +409,7 @@ const buildComprobanteDocument = ({
         <div class="footer">
           ${cufe ? `<p class="cufe-inline" style="text-align:center;"><strong>CUFE:</strong> ${cufe}</p>` : ''}
           ${representacionGrafica ? `<p>${representacionGrafica}</p>` : ''}
-          ${qrUrl ? `<p class="break" style="text-align:center;">Verificación DIAN: ${qrUrl}</p>` : ''}
+          ${qrImageDataUrl ? `<div class="qr" style="text-align:center;"><img src="${qrImageDataUrl}" alt="QR DIAN"/></div><p style="text-align:center;">Escanee para verificar en DIAN.</p>` : ''}
           <p>${notas || 'Gracias por su compra. Presentar factura para garantías y devoluciones.'}</p>
         </div>
       </div>
@@ -437,8 +444,8 @@ const waitForImages = async (element: HTMLElement) => {
   );
 };
 
-export const printComprobante = (params: PrintComprobanteParams) => {
-  const { estilos, html, tituloDocumento } = buildComprobanteDocument(params);
+export const printComprobante = async (params: PrintComprobanteParams) => {
+  const { estilos, html, tituloDocumento } = await buildComprobanteDocument(params);
   const printWindow = window.open('', '_blank', 'width=960,height=860');
   if (!printWindow) return;
 
@@ -456,7 +463,7 @@ export const exportComprobantePdf = async (params: PrintComprobanteParams) => {
     return;
   }
 
-  const { estilos, html, tituloDocumento } = buildComprobanteDocument(params);
+  const { estilos, html, tituloDocumento } = await buildComprobanteDocument(params);
   const wrapper = document.createElement('div');
   wrapper.style.position = 'fixed';
   wrapper.style.left = '-100000px';
