@@ -146,6 +146,7 @@ export default function ComprobanteTemplate({
   const isPendingDian =
     emissionNormalized.includes('PENDIENTE') || emissionNormalized.includes('REINTENTO');
   const qrValue = qrData || qrUrl;
+  const posQrSize = 58;
   const isAceptadaDian =
     emissionNormalized.includes('ACEPTADA') || Boolean(cufe) || Boolean(qrImageUrl || qrValue);
   const detallesMostrar =
@@ -207,8 +208,12 @@ export default function ComprobanteTemplate({
             <p className="text-xl font-bold leading-tight">{numero}</p>
             {qrImageUrl ? (
               <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto mt-2 h-24 w-24 border border-slate-300 bg-white p-1" />
-            ) : qrValue ? (
-              <p className="break-all text-[10px] text-slate-600">{qrData}</p>
+) : qrValue ? (
+              <div className="mx-auto mt-2 text-center">
+                <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <QRCodeSVG value={qrValue} size={110} level="M" includeMargin={false} />
+                <p className="mt-1 text-[9px] text-slate-600">Verifique en DIAN</p>
+              </div>
             ) : null}
           </div>
         </header>
@@ -304,12 +309,13 @@ export default function ComprobanteTemplate({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[82mm] border border-slate-300 bg-white px-1.5 py-2 font-sans text-[10px] text-slate-900">
-      <div className={`flex items-stretch ${cufe ? 'gap-1' : ''}`}>
-        {cufe ? (
-          <aside className="flex w-[22px] shrink-0 items-center justify-center"><p className="text-[7px] font-semibold text-slate-600">CUFE</p></aside>
-        ) : null}
-        {cufe ? <span className="w-px self-stretch bg-slate-300" aria-hidden="true" /> : null}
+    <div className="receipt-pos relative mx-auto w-full max-w-[82mm] overflow-hidden border border-slate-300 bg-white px-1.5 py-2 font-sans text-[10px] text-slate-900">
+      {cufe ? (
+        <aside className="cufe-vertical absolute bottom-4 left-[3px] top-[120px] overflow-hidden text-[6px] leading-none text-slate-800 [transform:rotate(180deg)] [writing-mode:vertical-rl]">
+          CUFE: {cufe}
+        </aside>
+      ) : null}
+      <div className="receipt-content min-w-0" style={cufe ? { paddingLeft: "14px" } : undefined}>
         <div className="min-w-0 flex-1">
           {emissionStatusLabel ? (
             <p className="mt-1 text-[8px] font-semibold text-slate-700">Estado electrónico: {emissionStatusLabel}</p>
@@ -410,14 +416,18 @@ export default function ComprobanteTemplate({
             {notas ? <p className="break-words">{notas}</p> : null}
           </div>
 
-          <div className="mt-1 text-center">
+          <div className="qr-dian-pos mt-2 text-center">
             {qrImageUrl ? (
-              <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto h-24 w-24 object-contain" />
+              <div className="space-y-0.5">
+                <p className="qr-title text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <img src={qrImageUrl} alt="QR factura electrónica" className="mx-auto h-[58px] w-[58px] object-contain" />
+                <p className="qr-caption text-[6px] text-slate-600">Verifique en DIAN</p>
+              </div>
             ) : qrValue ? (
-              <div className="space-y-1">
-                <p className="text-[8px] font-semibold uppercase tracking-wide text-slate-700">QR DIAN</p>
-                <QRCodeSVG value={qrValue} size={96} level="M" includeMargin />
-                <p className="text-[8px] text-slate-600">Escanee para verificar en DIAN</p>
+              <div className="space-y-0.5">
+                <p className="qr-title text-[7px] font-bold uppercase tracking-wide text-slate-700">QR DIAN</p>
+                <QRCodeSVG value={qrValue} size={posQrSize} level="M" includeMargin={false} />
+                <p className="qr-caption text-[6px] text-slate-600">Verifique en DIAN</p>
               </div>
             ) : isPendingDian ? (
               <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[8px] text-amber-800">
