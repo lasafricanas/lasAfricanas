@@ -1021,7 +1021,9 @@ def facturar_venta(
                 if key == 'qr':
                     ctx.factura.qr_data = value
                 elif key == 'qr_image':
-                    assign_qr_image_fields(ctx.factura, value)
+                    # Evita persistir base64/imagen pesada en el flujo principal de facturación.
+                    ctx.factura.qr_image_url = ''
+                    ctx.factura.qr_image_data = ''
                 else:
                     if key in {'xml_url', 'pdf_url', 'public_url'}:
                         safe_assign_charfield(ctx.factura, key, value)
@@ -1045,19 +1047,17 @@ def facturar_venta(
             safe_assign_json(
                 ctx.factura,
                 'response_json',
-                build_attempt_trace(
-                    factura=ctx.factura,
-                    payload=ctx.payload,
-                    numero=ctx.numero,
-                    reference_code=ctx.reference_code,
-                    triggered_by=ctx.triggered_by,
-                    status=persistable_fields.get('status', 'ERROR_INTEGRACION'),
-                    response=response_json,
-                    response_show=response_show_json,
-                    response_download=response_download_json,
-                    final_fields={**fields, 'persisted_fields': persistable_fields},
-                    bill_errors=bill_errors,
-                ),
+                {
+                    'status': persistable_fields.get('status', 'ERROR_INTEGRACION'),
+                    'number': persistable_fields.get('number') or '',
+                    'cufe': persistable_fields.get('cufe') or '',
+                    'uuid': persistable_fields.get('uuid') or '',
+                    'reference_code': persistable_fields.get('reference_code') or '',
+                    'xml_url': persistable_fields.get('xml_url') or '',
+                    'pdf_url': persistable_fields.get('pdf_url') or '',
+                    'public_url': persistable_fields.get('public_url') or '',
+                    'bill_errors': bill_errors,
+                },
             )
             ctx.factura.observaciones_json = bill_errors
             ctx.factura.retry_count = int(ctx.factura.retry_count or 0) + 1
