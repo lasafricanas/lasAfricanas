@@ -26,12 +26,23 @@ from apps.usuarios.models import Usuario
 logger = logging.getLogger(__name__)
 
 
+def _has_official_factus_number(factura: FacturaElectronica) -> bool:
+    return bool(str(factura.number or '').strip())
+
+
 def emitir_factura_completa(venta_id: int, triggered_by: Usuario | None = None) -> dict[str, Any]:
     factura = facturar_venta(venta_id, triggered_by=triggered_by)
     client = FactusClient()
     warnings: list[dict[str, str]] = []
 
     estado_electronico = factura.estado_electronico
+    if estado_electronico == 'PENDIENTE_REINTENTO' and not _has_official_factus_number(factura):
+        warnings.append({
+            'component': 'dian',
+            'message': 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene número oficial, CUFE, XML ni PDF.'
+        })
+        return {'factura': factura, 'warnings': warnings}
+
     if estado_electronico not in {'ACEPTADA', 'ACEPTADA_CON_OBSERVACIONES', 'PENDIENTE_REINTENTO'}:
         return {'factura': factura, 'warnings': warnings}
 
@@ -62,7 +73,7 @@ def emitir_factura_completa(venta_id: int, triggered_by: Usuario | None = None) 
     try:
         if factura.xml_url:
             download_xml(factura)
-        elif factura.number:
+        elif _has_official_factus_number(factura):
             xml_content = client.download_invoice_xml(factura.number)
             xml_filename = f'{factura.number}.xml'
             relative = Path('facturas/xml') / xml_filename
@@ -75,9 +86,9 @@ def emitir_factura_completa(venta_id: int, triggered_by: Usuario | None = None) 
         warnings.append({'component': 'xml', 'message': str(exc)})
 
     # 3-5) Flujo híbrido: PDF carta personalizado + correo Factus.
-    if not upload_custom_pdf_to_factus(factura):
+    if _has_official_factus_number(factura) and not upload_custom_pdf_to_factus(factura):
         warnings.append({'component': 'pdf_factus', 'message': factura.ultimo_error_pdf or 'Error cargando PDF personalizado.'})
-    if not send_invoice_email_via_factus(factura):
+    if _has_official_factus_number(factura) and not send_invoice_email_via_factus(factura):
         email = str(factura.venta.cliente.email or '').strip()
         if email:
             warnings.append({'component': 'correo', 'message': factura.ultimo_error_correo or 'Error enviando correo por Factus.'})
