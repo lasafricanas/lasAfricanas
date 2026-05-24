@@ -166,11 +166,9 @@ def build_pos_ticket_payload(venta, factura):
         'total': float(venta.total),
         'cufe': factura.cufe,
         'uuid': factura.uuid,
-        'qr_url': (final_fields.get('qr_url') or final_fields.get('public_url') or factura.qr.url) if factura.qr else (
-            final_fields.get('qr_url') or final_fields.get('public_url') or final_fields.get('qr', '')
-        ),
+        'qr_url': final_fields.get('qr_url') or final_fields.get('public_url') or factura.public_url or '',
+        'qr_data': final_fields.get('qr') or factura.qr_data or '',
         'factus_qr': final_fields.get('qr', ''),
-        'qr_image': final_fields.get('qr_image', ''),
         'xml_url': factura.xml_url,
         'discriminacion_iva': [
             {

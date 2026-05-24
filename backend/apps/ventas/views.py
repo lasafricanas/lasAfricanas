@@ -48,15 +48,19 @@ logger = logging.getLogger(__name__)
 
 def build_facturar_response_light(venta, factura, warnings=None, message='Factura electrónica emitida correctamente.', ok=True, factus_sent=True):
     warnings = warnings or []
+    venta_data = VentaDetailSerializer(venta).data if venta else None
+    qr_data = getattr(factura, 'qr_data', '') if factura else ''
     return {
         'ok': ok,
         'venta_id': venta.id if venta else None,
+        'venta': venta_data,
         'estado_local': getattr(venta, 'estado', ''),
         'estado_venta': getattr(venta, 'estado', ''),
         'estado_electronico': estado_electronico_ui(factura) if factura else 'ERROR_INTEGRACION',
         'factus_sent': bool(factus_sent),
         'number': getattr(factura, 'number', '') if factura else '',
         'cufe': getattr(factura, 'cufe', '') if factura else '',
+        'qr_data': qr_data,
         'uuid': getattr(factura, 'uuid', '') if factura else '',
         'reference_code': getattr(factura, 'reference_code', '') if factura else '',
         'error_code': getattr(factura, 'codigo_error', '') if factura else '',
@@ -74,6 +78,7 @@ def build_facturar_response_light(venta, factura, warnings=None, message='Factur
             'pdf_url': getattr(factura, 'pdf_url', '') if factura else '',
             'xml_url': getattr(factura, 'xml_url', '') if factura else '',
             'public_url': getattr(factura, 'public_url', '') if factura else '',
+            'qr_data': qr_data,
         },
         'pos_ticket': build_pos_ticket_payload(venta, factura) if venta and factura else None,
         'warnings': warnings,

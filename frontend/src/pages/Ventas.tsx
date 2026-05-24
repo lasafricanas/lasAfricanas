@@ -190,7 +190,8 @@ const buildDocumentoPreviewFromVenta = (
   venta: Venta,
   emision?: Partial<FacturarCajaResponse>
 ): DocumentoPreview => {
-  const facturaVenta = venta.factura_electronica;
+  const ventaPreview = (emision?.venta as Venta | undefined) || venta;
+  const facturaVenta = ventaPreview.factura_electronica;
   const printContext =
     facturaVenta?.print_context && typeof facturaVenta.print_context === 'object'
       ? (facturaVenta.print_context as Record<string, unknown>)
@@ -204,7 +205,7 @@ const buildDocumentoPreviewFromVenta = (
       ? (responseJson.final_fields as Record<string, unknown>)
       : {};
   const detallesPreview: DocumentoDetalle[] =
-    venta.detalles?.map((detalle) => ({
+    ventaPreview.detalles?.map((detalle) => ({
       descripcion: detalle.producto_nombre ?? 'Producto',
       codigo: detalle.producto_codigo ?? '',
       cantidad: Number(detalle.cantidad),
@@ -217,30 +218,40 @@ const buildDocumentoPreviewFromVenta = (
     })) ?? [];
 
   return {
-    tipo: venta.tipo_comprobante as DocumentoPreview['tipo'],
-    numero: resolveOfficialFacturaNumber(venta, emision) || `#${venta.id}`,
-    fecha: venta.facturada_at || venta.fecha,
-    clienteNombre: venta.cliente_info?.nombre ?? 'Cliente general',
-    clienteDocumento: venta.cliente_info?.numero_documento ?? '',
-    medioPago: venta.medio_pago_display || venta.medio_pago,
-    estado: venta.estado_display || venta.estado,
+    tipo: ventaPreview.tipo_comprobante as DocumentoPreview['tipo'],
+    numero: resolveOfficialFacturaNumber(ventaPreview, emision) || `#${ventaPreview.id}`,
+    fecha: ventaPreview.facturada_at || ventaPreview.fecha,
+    clienteNombre: ventaPreview.cliente_info?.nombre ?? 'Cliente general',
+    clienteDocumento: ventaPreview.cliente_info?.numero_documento ?? '',
+    medioPago: ventaPreview.medio_pago_display || ventaPreview.medio_pago,
+    estado:
+      emision?.factus_sent &&
+      String(emision?.estado_local || emision?.estado_venta || ventaPreview.estado).toUpperCase() === 'COBRADA'
+        ? 'Facturada'
+        : (ventaPreview.estado_display || ventaPreview.estado),
     detalles: detallesPreview,
-    subtotal: parseMoneyCOP(venta.subtotal),
-    descuento: parseMoneyCOP(venta.descuento_valor),
-    iva: parseMoneyCOP(venta.iva),
-    totalFiscal: parseMoneyCOP(venta.total),
-    totalCobro: parseMoneyCOP(venta.total),
-    efectivoRecibido: parseMoneyCOP(venta.efectivo_recibido ?? 0),
-    cambio: parseMoneyCOP(venta.cambio ?? 0),
+    subtotal: parseMoneyCOP(ventaPreview.subtotal),
+    descuento: parseMoneyCOP(ventaPreview.descuento_valor),
+    iva: parseMoneyCOP(ventaPreview.iva),
+    totalFiscal: parseMoneyCOP(ventaPreview.total),
+    totalCobro: parseMoneyCOP(ventaPreview.total),
+    efectivoRecibido: parseMoneyCOP(ventaPreview.efectivo_recibido ?? 0),
+    cambio: parseMoneyCOP(ventaPreview.cambio ?? 0),
     cufe:
       facturaVenta?.cufe ||
       emision?.factura_electronica?.cufe ||
       emision?.cufe ||
       undefined,
     qrUrl:
+      emision?.qr_data ||
+      emision?.factura_electronica?.qr_data ||
+      emision?.pos_ticket?.qr_data ||
+      facturaVenta?.qr_data ||
       facturaVenta?.public_url ||
       (typeof finalFields.public_url === 'string' ? finalFields.public_url : undefined) ||
+      (typeof finalFields.qr === 'string' ? finalFields.qr : undefined) ||
       emision?.factura_lista?.public_url ||
+      emision?.factura_lista?.factus_qr ||
       emision?.factura_lista?.qr_url ||
       emision?.pos_ticket?.qr_url ||
       undefined,
@@ -253,11 +264,11 @@ const buildDocumentoPreviewFromVenta = (
       emision?.reference_code ||
       undefined,
     clienteDireccion:
-      venta.cliente_info?.direccion || '',
+      ventaPreview.cliente_info?.direccion || '',
     clienteTelefono:
-      venta.cliente_info?.telefono || '',
+      ventaPreview.cliente_info?.telefono || '',
     clienteEmail:
-      venta.cliente_info?.email || '',
+      ventaPreview.cliente_info?.email || '',
     representacionGrafica:
       'Representación gráfica de factura electrónica de venta. Valide en DIAN con CUFE.',
     resolucion:
@@ -1259,17 +1270,17 @@ export default function Ventas() {
               ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
               : emision.message || 'Factura local confirmada sin envío electrónico.'
         );
-        showNotification({
-          type: pendingDian || blockingPending ? 'warning' : emision.factus_sent ? 'success' : 'error',
-          message: blockingPending
-            ? 'Hay una factura pendiente en Factus/DIAN. Sincronice la factura pendiente antes de emitir una nueva.'
-            : pendingDian
-              ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.'
-            : emision.factus_sent
-              ? 'Factura electrónica emitida correctamente.'
-              : emision.message || 'No se pudo confirmar emisión electrónica.',
-          durationMs: 6000,
-        });
+        if (pendingDian || blockingPending || !emision.factus_sent) {
+          showNotification({
+            type: pendingDian || blockingPending ? 'warning' : 'error',
+            message: blockingPending
+              ? 'Hay una factura pendiente en Factus/DIAN. Sincronice la factura pendiente antes de emitir una nueva.'
+              : pendingDian
+                ? 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.'
+                : emision.message || 'No se pudo confirmar emisión electrónica.',
+            durationMs: 6000,
+          });
+        }
         logResultadoFacturacion(emision);
         return;
       }
@@ -1291,15 +1302,14 @@ export default function Ventas() {
           ? `Factura electrónica emitida: ${numeroOficial || 'N/D'} (${emision.estado_electronico || emision.status})`
           : estadoElectronicoMensaje(emision.estado_electronico, emision.status)
       );
-      showNotification({
-        type: emision.factus_sent ? 'success' : 'error',
-        message: emision.factus_sent
-          ? 'Factura electrónica emitida correctamente.'
-          : emision.message || 'No se pudo confirmar emisión electrónica.',
-        durationMs: 6000,
-      });
+      if (!emision.factus_sent) {
+        showNotification({
+          type: 'error',
+          message: emision.message || 'No se pudo confirmar emisión electrónica.',
+          durationMs: 6000,
+        });
+      }
       logResultadoFacturacion(emision);
-      ventasApi.getVenta(venta.id).then(setVentaBorrador).catch(() => undefined);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudo facturar. Revisa la conexión.';
       setMensaje(message);
