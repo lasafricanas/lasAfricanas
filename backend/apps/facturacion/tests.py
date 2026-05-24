@@ -4134,3 +4134,20 @@ class FactusEndpointsV2Tests(TestCase):
 
         with self.assertRaises(KeyError):
             get_endpoint('non_existing_endpoint', api_version='v2')
+
+
+class FactusClientVersionedOptionalEndpointsTests(TestCase):
+    def test_cliente_v1_no_falla_por_endpoint_exclusivo_v2(self):
+        with patch.dict(os.environ, {'FACTUS_API_VERSION': 'v1'}, clear=False):
+            client = FactusClient()
+        self.assertEqual(client.api_version, 'v1')
+        self.assertEqual(client.document_download_xml_attached_path, '')
+
+    def test_cliente_v2_resuelve_endpoint_xml_attached_document(self):
+        with patch.dict(os.environ, {'FACTUS_API_VERSION': 'v2'}, clear=False):
+            client = FactusClient()
+        self.assertEqual(client.api_version, 'v2')
+        self.assertEqual(
+            client.document_download_xml_attached_path,
+            '/v2/documents/{number}/download-xml-attacheddocument/',
+        )
