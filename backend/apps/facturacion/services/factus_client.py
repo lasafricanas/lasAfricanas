@@ -61,6 +61,12 @@ class FactusValidationError(Exception):
 
 class FactusClient:
     def __init__(self) -> None:
+        def _optional_endpoint(name: str) -> str:
+            try:
+                return get_endpoint(name, api_version=self.api_version)
+            except KeyError:
+                return ''
+
         self.base_url = self._resolve_factus_base_url()
         self.environment = resolve_factus_environment()
         self.api_version = resolve_api_version()
@@ -192,7 +198,7 @@ class FactusClient:
         self.subscriptions_path = config('FACTUS_SUBSCRIPTIONS_PATH', default=get_endpoint('subscriptions', api_version=self.api_version))
         self.document_download_xml_attached_path = config(
             'FACTUS_DOCUMENT_DOWNLOAD_XML_ATTACHED_PATH',
-            default=get_endpoint('document_download_xml_attached', api_version=self.api_version),
+            default=_optional_endpoint('document_download_xml_attached'),
         )
 
         # Alias internos temporales para mantener compatibilidad en módulos/tests existentes.
