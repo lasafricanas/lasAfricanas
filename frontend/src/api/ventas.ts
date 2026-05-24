@@ -43,7 +43,10 @@ const buildFacturacionErrorMessage = (data: Record<string, unknown>, fallback: s
   const estadoElectronico = typeof data.estado_electronico === 'string' ? data.estado_electronico : '';
   const base = extractApiErrorMessage(data, fallback);
   if (errorCode === 'FACTUS_PENDING_DIAN_409') {
-    return 'La factura está pendiente de validación en Factus/DIAN. Intente sincronizar nuevamente en unos minutos.';
+    return 'La factura fue recibida por Factus y está pendiente de envío/validación en DIAN. Aún no tiene CUFE ni número oficial.';
+  }
+  if (errorCode === 'FACTUS_PENDING_DIAN_BLOCKING') {
+    return 'Hay una factura pendiente en Factus/DIAN. Sincronice la factura pendiente antes de emitir una nueva.';
   }
   if (errorCode === 'ERROR_PERSISTENCIA') {
     return `${base} (venta=${estadoVenta || 'N/D'}, electrónico=${estadoElectronico || 'ERROR_PERSISTENCIA'})`;
