@@ -4151,3 +4151,35 @@ class FactusClientVersionedOptionalEndpointsTests(TestCase):
             client.document_download_xml_attached_path,
             '/v2/documents/{number}/download-xml-attacheddocument/',
         )
+
+from unittest.mock import patch
+from apps.facturacion.services.document_fetcher import sync_existing_pending_invoice
+
+class PendingInvoiceSyncTests(TestCase):
+    def setUp(self):
+        self.user = Usuario.objects.create_user(username='syncuser', password='x')
+        self.cliente = Cliente.objects.create(nombre='Cliente Sync', numero_documento='9001')
+        self.producto = Producto.objects.create(codigo='P-SYNC', nombre='Prod Sync', precio_venta=1000, stock=10)
+        self.venta = Venta.objects.create(tipo_comprobante='FACTURA', cliente=self.cliente, vendedor=self.user, subtotal=1000, descuento_porcentaje=0, descuento_valor=0, iva=190, total=1190, medio_pago='EFECTIVO', efectivo_recibido=2000, cambio=810, estado='COBRADA')
+        DetalleVenta.objects.create(venta=self.venta, producto=self.producto, cantidad=1, precio_unitario=1000, descuento_unitario=0, iva_porcentaje=19, subtotal=1000, total=1190)
+
+    @patch('apps.facturacion.services.document_fetcher.FactusClient.get_invoice')
+    def test_pending_without_number_skip_show(self, mocked_get_invoice):
+        factura = FacturaElectronica.objects.create(venta=self.venta, number='', reference_code='REF-PEND-1', estado_electronico='PENDIENTE_REINTENTO', status='PENDIENTE_REINTENTO')
+        result = sync_existing_pending_invoice(factura=factura, venta=self.venta, triggered_by=self.user)
+        self.assertEqual(result.pk, factura.pk)
+        mocked_get_invoice.assert_not_called()
+
+    @patch('apps.facturacion.services.document_fetcher.FactusClient.get_invoice_downloads')
+    @patch('apps.facturacion.services.document_fetcher.FactusClient.get_invoice')
+    @patch('apps.facturacion.services.document_fetcher.FactusClient.get_invoice_by_reference_code')
+    def test_pending_without_number_syncs_by_reference_code(self, mocked_by_ref, mocked_get_invoice, mocked_downloads):
+        factura = FacturaElectronica.objects.create(venta=self.venta, number='', reference_code='REF-PEND-2', estado_electronico='PENDIENTE_REINTENTO', status='PENDIENTE_REINTENTO')
+        mocked_by_ref.return_value = {'data': {'data': [{'number': 'FV123', 'reference_code': 'REF-PEND-2', 'status': 'valid'}]}}
+        mocked_get_invoice.return_value = {'data': {'bill': {'number': 'FV123', 'reference_code': 'REF-PEND-2', 'status': 'valid', 'cufe': 'CUFE-123', 'uuid': 'UUID-123', 'pdf_url': 'https://x/fv123.pdf', 'xml_url': 'https://x/fv123.xml'}}}
+        mocked_downloads.return_value = {'data': {'bill': {'number': 'FV123', 'pdf_url': 'https://x/fv123.pdf', 'xml_url': 'https://x/fv123.xml'}}}
+        result = sync_existing_pending_invoice(factura=factura, venta=self.venta, triggered_by=self.user)
+        result.refresh_from_db()
+        self.assertEqual(result.number, 'FV123')
+        mocked_by_ref.assert_called_once()
+        mocked_get_invoice.assert_called_once_with('FV123')

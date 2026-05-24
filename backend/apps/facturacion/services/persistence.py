@@ -170,7 +170,7 @@ def persist_local_validation_error(
     factura.retry_count = metadata['retry_count']
     factura.last_retry_at = metadata['last_retry_at']
     factura.next_retry_at = metadata['next_retry_at']
-    factura.save(update_fields=['status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
+    factura.save(update_fields=['number', 'reference_code', 'status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
 
 
 def persist_remote_error(
@@ -225,7 +225,7 @@ def persist_remote_error(
     log_model_string_overflow_diagnostics(
         instance=factura, venta_id=factura.venta_id, factura_id=factura.pk, stage='persist_remote_error'
     )
-    factura.save(update_fields=['status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
+    factura.save(update_fields=['number', 'reference_code', 'status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
 
 
 def persist_pending_dian_conflict(
@@ -239,6 +239,13 @@ def persist_pending_dian_conflict(
 ) -> None:
     provider_payload = error.provider_payload if isinstance(error.provider_payload, dict) else {}
     message = str(provider_payload.get('message') or error.provider_detail or str(error))
+    provider_data = provider_payload.get('data') if isinstance(provider_payload, dict) else {}
+    provider_bill = provider_data.get('bill') if isinstance(provider_data, dict) else {}
+    provider_reference_code = str(provider_bill.get('reference_code') or provider_payload.get('reference_code') or reference_code or '').strip()
+    provider_number = str(provider_bill.get('number') or provider_payload.get('number') or '').strip()
+    factura.reference_code = provider_reference_code or factura.reference_code or reference_code
+    if provider_number:
+        factura.number = provider_number
     factura.status = 'PENDIENTE_REINTENTO'
     factura.estado_electronico = 'PENDIENTE_REINTENTO'
     safe_assign_charfield(factura, 'codigo_error', 'FACTUS_PENDING_DIAN_409')
@@ -271,7 +278,7 @@ def persist_pending_dian_conflict(
     log_model_string_overflow_diagnostics(
         instance=factura, venta_id=factura.venta_id, factura_id=factura.pk, stage='persist_pending_dian_conflict'
     )
-    factura.save(update_fields=['status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
+    factura.save(update_fields=['number', 'reference_code', 'status', 'estado_electronico', 'codigo_error', 'mensaje_error', 'response_json', 'retry_count', 'last_retry_at', 'next_retry_at', 'updated_at'])
 
 
 def mark_factura_persistence_error(
