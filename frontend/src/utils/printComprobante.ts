@@ -225,8 +225,8 @@ const buildComprobanteDocument = async ({
       .print-root { width: var(--ticket-width); min-width: var(--ticket-width); max-width: var(--ticket-width); margin: 0; padding: 0; }
       .ticket { width: var(--ticket-width); margin: 0; padding: 6px 5px; border: 0; }
       .ticket { position: relative; }
-      .cufe-vertical { position: absolute; left: 4px; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; font-size: 6px; line-height: 1; max-height: 78%; overflow: hidden; white-space: nowrap; color: #1f2937; text-align: center; }
-      .main { min-width: 0; padding-left: 14px; }
+      .cufe-vertical { position: absolute; left: 4px; top: 50%; transform: translateY(-50%) rotate(180deg); writing-mode: vertical-rl; font-size: 7.5px; line-height: 1.05; max-height: 82%; overflow: hidden; white-space: nowrap; color: #1f2937; text-align: center; }
+      .main { min-width: 0; padding-left: 12px; }
       .center { text-align: center; }
       .line { border-top: 1px solid #e2e8f0; margin: 6px 0; }
       .muted { color: #64748b; font-size: 8px; }
@@ -234,9 +234,7 @@ const buildComprobanteDocument = async ({
       .row .value { text-align: right; font-weight: 700; }
       .break { overflow-wrap: anywhere; word-break: break-word; }
       .total-row { font-size: 11px; font-weight: 700; margin-top: 3px; }
-      .qr-dian-pos { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 8px auto 6px; text-align: center; }
-      .qr-title { font-size: 7px; font-weight: 700; margin-bottom: 3px; text-align: center; }
-      .qr-caption { font-size: 6px; margin-top: 3px; color: #475569; text-align: center; }
+      .qr-dian-pos { width: 100%; display: flex; justify-content: center; align-items: center; margin: 8px auto 6px; text-align: center; }
       .qr-image { width: ${posQrSize}px; height: ${posQrSize}px; object-fit: contain; display: block; margin: 0 auto; }
       .placeholder { border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; font-size: 8px; color: #64748b; }
       .logo { display: block; margin: 0 auto 4px; height: 42px; max-width: 52mm; object-fit: contain; border-radius: 5px; }
@@ -345,7 +343,7 @@ const buildComprobanteDocument = async ({
                 ${resumenIvaArray.map((item) => `<div class="iva-grid" style="margin-top:2px;"><span>${item.porcentaje}%</span><span class="right">${currencyFormatter.format(item.total)}</span><span class="right">${currencyFormatter.format(item.base)}</span><span class="right">${currencyFormatter.format(item.iva)}</span></div>`).join('')}
               </div>
               <div class="qr-dian-pos">
-                ${qrImageDataUrl ? `<div class="qr-title">QR DIAN</div><img class="qr-image" src="${qrImageDataUrl}" alt="QR DIAN"/><div class="qr-caption">Verifique en DIAN</div>` : '<div class="placeholder">QR DIAN no disponible en esta emisión.</div>'}
+                ${qrImageDataUrl ? `<img class="qr-image" src="${qrImageDataUrl}" alt="Código QR"/>` : '<div class="placeholder">QR no disponible en esta emisión.</div>'}
               </div>
               ${notas ? `<div class="muted break" style="margin-top:4px;">${notas}</div>` : ''}
               <div class="policies">${POLITICAS_CAMBIOS_GARANTIAS}</div>
@@ -369,7 +367,7 @@ const buildComprobanteDocument = async ({
           <div class="doc">
             <p class="muted">${tituloDocumento}</p>
             <p class="doc-number">${numero}</p>
-            ${qrImageDataUrl ? `<div class="qr"><img src="${qrImageDataUrl}" alt="QR DIAN"/></div>` : ''}
+            ${qrImageDataUrl ? `<div class="qr"><img src="${qrImageDataUrl}" alt="Código QR"/></div>` : ''}
           </div>
         </div>
         ${resolucion ? `<p class="muted" style="margin-top:3mm;">${resolucion}</p>` : ''}
@@ -411,7 +409,7 @@ const buildComprobanteDocument = async ({
         <div class="footer">
           ${cufe ? `<p class="cufe-inline" style="text-align:center;"><strong>CUFE:</strong> ${cufe}</p>` : ''}
           ${representacionGrafica ? `<p>${representacionGrafica}</p>` : ''}
-          ${qrImageDataUrl ? `<div class="qr" style="text-align:center;"><img src="${qrImageDataUrl}" alt="QR DIAN"/></div><p style="text-align:center;">Escanee para verificar en DIAN.</p>` : ''}
+          ${qrImageDataUrl ? `<div class="qr" style="text-align:center;"><img src="${qrImageDataUrl}" alt="Código QR"/></div>` : ''}
           <p>${notas || 'Gracias por su compra. Presentar factura para garantías y devoluciones.'}</p>
         </div>
       </div>
