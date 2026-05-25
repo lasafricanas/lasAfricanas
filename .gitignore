@@ -1,10 +1,47 @@
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Entornos
 venv/
+.venv/
+env/
+ENV/
+
+# Variables
 .env
+.env.*
+!.env.example
+
+# Django
+backend/staticfiles/
+backend/media/
+backend/logs/
+*.log
+db.sqlite3
+
+# Facturación generada
+backend/media/facturas/pdf/
+backend/media/facturas/xml/
+backend/media/facturas/qr/
+backend/media/facturas/pdf_personalizado/
 
 # Frontend
-node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Temporales
+*.tmp
+*.bak
+*.zip
